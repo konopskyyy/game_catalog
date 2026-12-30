@@ -1,0 +1,169 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Katalog gier indie — IndieShelf{% endblock %}
+
+{% block body %}
+    <section class="hero">
+        <div class="container">
+            <p class="eyebrow">Niezależne gry · Kuratorski katalog</p>
+            <h1>Małe studia.<br><span class="text-accent">Wielkie światy.</span></h1>
+            <p class="hero-lead">
+                Przeglądaj wyselekcjonowane gry tworzone przez niezależnych twórców.
+                Filtry działają wewnątrz Turbo Frame — bez pełnego przeładowania strony.
+            </p>
+        </div>
+    </section>
+
+    <section class="container catalog-section">
+        <turbo-frame id="games" data-turbo-action="advance">
+            <div class="filter-panel">
+                <form method="get"
+                      action="{{ path('game_index') }}"
+                      class="filter-form"
+                      data-turbo-frame="games"
+                      data-controller="filter-form">
+                    <div class="field field-search">
+                        <label for="filter-q">Szukaj</label>
+                        <input type="search"
+                               id="filter-q"
+                               name="q"
+                               value="{{ filters.q }}"
+                               placeholder="Tytuł, opis lub twórca…"
+                               autocomplete="off"
+                               data-filter-form-target="query"
+                               data-action="input->filter-form#onQueryInput">
+                    </div>
+
+                    <div class="field">
+                        <label for="filter-genre">Gatunek</label>
+                        <select id="filter-genre"
+                                name="genre"
+                                data-action="change->filter-form#submitForm">
+                            <option value="">Wszystkie gatunki</option>
+                            {% for item in genres %}
+                                <option value="{{ item.genre }}" {% if filters.genre == item.genre %}selected{% endif %}>
+                                    {{ item.genre }} ({{ item.count }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="filter-sort">Sortuj</label>
+                        <select id="filter-sort"
+                                name="sort"
+                                data-action="change->filter-form#submitForm">
+                            {% for key, label in sorts %}
+                                <option value="{{ key }}" {% if filters.sort == key %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="field field-actions">
+                        <button type="submit" class="btn btn-primary">Filtruj</button>
+                        {% if filters.q or filters.genre or filters.sort != 'featured' %}
+                            <a href="{{ path('game_index') }}" class="btn btn-ghost">Wyczyść</a>
+                        {% endif %}
+                    </div>
+                </form>
+
+                <div class="genre-chips" aria-label="Szybki filtr gatunku">
+                    {% set baseParams = {sort: filters.sort} %}
+                    {% if filters.q %}{% set baseParams = baseParams|merge({q: filters.q}) %}{% endif %}
+                    <a href="{{ path('game_index', baseParams) }}"
+                       class="chip {% if not filters.genre %}chip-active{% endif %}">Wszystkie</a>
+                    {% for item in genres %}
+                        <a href="{{ path('game_index', baseParams|merge({genre: item.genre})) }}"
+                           class="chip {% if filters.genre == item.genre %}chip-active{% endif %}">
+                            {{ item.genre }} <span class="chip-count">{{ item.count }}</span>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="results-bar">
+                <p class="results-count">
+                    {% if total > 0 %}
+                        Znaleziono <strong>{{ total }}</strong> {{ total == 1 ? 'grę' : (total % 10 in [2, 3, 4] and total % 100 not in [12, 13, 14] ? 'gry' : 'gier') }}
+                    {% else %}
+                        Brak gier spełniających kryteria
+                    {% endif %}
+                </p>
+                {% if filters.genre %}
+                    <span class="active-filter">Gatunek: <strong>{{ filters.genre }}</strong></span>
+                {% endif %}
+            </div>
+
+            {% if games is not empty %}
+                <div class="games-grid">
+                    {% for game in games %}
+                        <article class="game-card">
+                            <a href="{{ path('game_show', {slug: game.slug}) }}" class="card-cover-link" data-turbo-frame="_top">
+                                <div class="card-cover">
+                                    <img src="{{ asset(game.coverImage) }}"
+                                         alt="Okładka gry {{ game.title }}"
+                                         loading="lazy"
+                                         width="400"
+                                         height="560">
+                                    {% if game.featured %}
+                                        <span class="badge-featured">★ Polecane</span>
+                                    {% endif %}
+                                </div>
+                            </a>
+                            <div class="card-body">
+                                <div class="card-meta">
+                                    <span class="genre-pill">{{ game.genre }}</span>
+                                    <span class="release-year">{{ game.releaseDate|date('Y') }}</span>
+                                </div>
+                                <h2 class="card-title">
+                                    <a href="{{ path('game_show', {slug: game.slug}) }}" data-turbo-frame="_top">{{ game.title }}</a>
+                                </h2>
+                                <p class="card-developer">{{ game.developer }}</p>
+                                <p class="card-tagline">{{ game.tagline }}</p>
+                                <div class="card-footer">
+                                    <a href="{{ path('game_show', {slug: game.slug}) }}" class="card-link" data-turbo-frame="_top">
+                                        Zobacz szczegóły <span aria-hidden="true">→</span>
+                                    </a>
+                                </div>
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <h2>Nie znaleźliśmy takiej gry</h2>
+                    <p>Spróbuj innej frazy lub wyczyść aktywne filtry.</p>
+                    <a href="{{ path('game_index') }}" class="btn btn-primary">Pokaż wszystkie gry</a>
+                </div>
+            {% endif %}
+
+            {% if pages > 1 %}
+                <nav class="pagination" aria-label="Stronicowanie katalogu">
+                    {% set pageParams = {sort: filters.sort} %}
+                    {% if filters.q %}{% set pageParams = pageParams|merge({q: filters.q}) %}{% endif %}
+                    {% if filters.genre %}{% set pageParams = pageParams|merge({genre: filters.genre}) %}{% endif %}
+
+                    {% if page > 1 %}
+                        <a class="page-link" href="{{ path('game_index', pageParams|merge({page: page - 1})) }}" rel="prev">← Poprzednia</a>
+                    {% else %}
+                        <span class="page-link page-disabled">← Poprzednia</span>
+                    {% endif %}
+
+                    {% for p in 1..pages %}
+                        {% if p == page %}
+                            <span class="page-link page-current" aria-current="page">{{ p }}</span>
+                        {% else %}
+                            <a class="page-link" href="{{ path('game_index', pageParams|merge({page: p})) }}">{{ p }}</a>
+                        {% endif %}
+                    {% endfor %}
+
+                    {% if page < pages %}
+                        <a class="page-link" href="{{ path('game_index', pageParams|merge({page: page + 1})) }}" rel="next">Następna →</a>
+                    {% else %}
+                        <span class="page-link page-disabled">Następna →</span>
+                    {% endif %}
+                </nav>
+            {% endif %}
+        </turbo-frame>
+    </section>
+{% endblock %}

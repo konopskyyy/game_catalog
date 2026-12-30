@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" role="img" aria-label="Stardew Valley">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#123a2c"/>
+      <stop offset="100%" stop-color="#3d7a44"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#ffd166" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#ffd166" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="560" fill="url(#bg)"/>
+  <rect width="400" height="560" fill="url(#glow)"/>
+  <circle cx="200" cy="205" r="135" fill="none" stroke="#ffd166" stroke-opacity="0.35" stroke-width="2"/>
+  <circle cx="200" cy="205" r="105" fill="none" stroke="#ffd166" stroke-opacity="0.2" stroke-width="1.5"/>
+  <g fill="#ffd166" stroke="#ffd166" stroke-linejoin="round" stroke-linecap="round">
+    
+  <rect x="135" y="190" width="130" height="110" rx="10" stroke="none" fill="#f4e4c1"/>
+  <polygon points="115,195 200,120 285,195" stroke="none" fill="#e0563c"/>
+  <rect x="185" y="250" width="30" height="50" rx="4" stroke="none" fill="#7a4a2b"/>
+  <circle cx="200" cy="90" r="26" stroke="none" fill="#ffd166"/>
+  <circle cx="120" cy="265" r="22" stroke="none" fill="#2e9e5b"/>
+  <circle cx="280" cy="265" r="22" stroke="none" fill="#2e9e5b"/>
+
+  </g>
+  <text x="32" y="452" font-family="Segoe UI, Arial, sans-serif" font-size="36" font-weight="800" fill="#ffffff" stroke="none" letter-spacing="-0.5">Stardew</text>
+  <text x="32" y="495" font-family="Segoe UI, Arial, sans-serif" font-size="36" font-weight="800" fill="#ffd166" stroke="none" letter-spacing="-0.5">Valley</text>
+  <rect x="32" y="515" width="54" height="4" rx="2" fill="#ffd166" stroke="none"/>
+</svg>

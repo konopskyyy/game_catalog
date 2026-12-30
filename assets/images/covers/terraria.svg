@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" role="img" aria-label="Terraria DIG DEEP">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#16332a"/>
+      <stop offset="100%" stop-color="#2f6046"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#7ef29d" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#7ef29d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="560" fill="url(#bg)"/>
+  <rect width="400" height="560" fill="url(#glow)"/>
+  <circle cx="200" cy="205" r="135" fill="none" stroke="#7ef29d" stroke-opacity="0.35" stroke-width="2"/>
+  <circle cx="200" cy="205" r="105" fill="none" stroke="#7ef29d" stroke-opacity="0.2" stroke-width="1.5"/>
+  <g fill="#7ef29d" stroke="#7ef29d" stroke-linejoin="round" stroke-linecap="round">
+    
+  <polygon points="110,300 165,160 235,160 290,300" fill="#5d4331" stroke="#7ef29d" stroke-width="3"/>
+  <polygon points="150,170 200,120 250,170" fill="#9fb6c9" stroke="none"/>
+  <line x1="85" y1="310" x2="315" y2="310" stroke="#7ef29d" stroke-width="6"/>
+  <circle cx="285" cy="95" r="20" stroke="none" fill="#e8fff0"/>
+
+  </g>
+  <text x="32" y="452" font-family="Segoe UI, Arial, sans-serif" font-size="36" font-weight="800" fill="#ffffff" stroke="none" letter-spacing="-0.5">Terraria</text>
+  <text x="32" y="495" font-family="Segoe UI, Arial, sans-serif" font-size="36" font-weight="800" fill="#7ef29d" stroke="none" letter-spacing="-0.5">DIG DEEP</text>
+  <rect x="32" y="515" width="54" height="4" rx="2" fill="#7ef29d" stroke="none"/>
+</svg>

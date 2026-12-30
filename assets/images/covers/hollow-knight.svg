@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" role="img" aria-label="Hollow Knight">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#101622"/>
+      <stop offset="100%" stop-color="#26344a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#dfe9f3" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#dfe9f3" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="560" fill="url(#bg)"/>
+  <rect width="400" height="560" fill="url(#glow)"/>
+  <circle cx="200" cy="205" r="135" fill="none" stroke="#dfe9f3" stroke-opacity="0.35" stroke-width="2"/>
+  <circle cx="200" cy="205" r="105" fill="none" stroke="#dfe9f3" stroke-opacity="0.2" stroke-width="1.5"/>
+  <g fill="#dfe9f3" stroke="#dfe9f3" stroke-linejoin="round" stroke-linecap="round">
+    
+  <path d="M165 118 L142 78 L176 108 Z" stroke="none"/>
+  <path d="M235 118 L258 78 L224 108 Z" stroke="none"/>
+  <ellipse cx="200" cy="178" rx="48" ry="58" stroke="none" fill="#eef4ff"/>
+  <ellipse cx="182" cy="182" rx="9" ry="14" fill="#101622" stroke="none"/>
+  <ellipse cx="218" cy="182" rx="9" ry="14" fill="#101622" stroke="none"/>
+  <path d="M190 236 L210 236 L200 320 Z" stroke="none" fill="#eef4ff"/>
+  <line x1="200" y1="236" x2="200" y2="340" stroke="#eef4ff" stroke-width="4"/>
+
+  </g>
+  <text x="32" y="452" font-family="Segoe UI, Arial, sans-serif" font-size="36" font-weight="800" fill="#ffffff" stroke="none" letter-spacing="-0.5">Hollow</text>
+  <text x="32" y="495" font-family="Segoe UI, Arial, sans-serif" font-size="36" font-weight="800" fill="#dfe9f3" stroke="none" letter-spacing="-0.5">Knight</text>
+  <rect x="32" y="515" width="54" height="4" rx="2" fill="#dfe9f3" stroke="none"/>
+</svg>

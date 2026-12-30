@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pl">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="description" content="IndieShelf — niezależny katalog najlepszych gier indie.">
+        <title>{% block title %}IndieShelf{% endblock %}</title>
+        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><rect width=%22128%22 height=%22128%22 rx=%2228%22 fill=%22%2312101b%22/><text x=%2220%22 y=%2288%22 font-size=%2272%22 fill=%22%23ff6b4a%22 font-family=%22sans-serif%22 font-weight=%22bold%22>IS</text></svg>">
+        {% block stylesheets %}
+            <link rel="stylesheet" href="{{ asset('styles/app.css') }}">
+        {% endblock %}
+        {% block importmap %}{{ importmap('app') }}{% endblock %}
+        {% block javascripts %}{% endblock %}
+    </head>
+    <body>
+        <header class="site-header">
+            <div class="container header-inner">
+                <a href="{{ path('game_index') }}" class="brand" data-turbo="true">
+                    <span class="brand-mark" aria-hidden="true">✦</span>
+                    <span>Indie<span class="brand-accent">Shelf</span></span>
+                </a>
+                <nav class="main-nav" aria-label="Nawigacja główna">
+                    <a href="{{ path('game_index') }}">Katalog gier</a>
+                    <a href="{{ path('game_index', {sort: 'newest'}) }}">Premiery</a>
+                </nav>
+                <span class="tech-badge">Symfony UX · Turbo</span>
+            </div>
+        </header>
+
+        <main class="site-main">
+            {% block body %}{% endblock %}
+        </main>
+
+        <footer class="site-footer">
+            <div class="container footer-inner">
+                <p>IndieShelf — szkielet katalogu gier niezależnych. Symfony 8 · PHP 8.4 · Turbo Frames · AssetMapper.</p>
+                <p class="footer-muted">Brak Node.js. Czysty PHP i CSS.</p>
+            </div>
+        </footer>
+    </body>
+</html>

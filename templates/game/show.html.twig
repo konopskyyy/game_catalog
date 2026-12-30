@@ -1,0 +1,86 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ game.title }} — IndieShelf{% endblock %}
+
+{% block body %}
+    <article class="container detail-page">
+        <nav class="breadcrumbs" aria-label="Ścieżka nawigacji">
+            <a href="{{ path('game_index') }}">Katalog gier</a>
+            <span aria-hidden="true">/</span>
+            <a href="{{ path('game_index', {genre: game.genre}) }}">{{ game.genre }}</a>
+            <span aria-hidden="true">/</span>
+            <span>{{ game.title }}</span>
+        </nav>
+
+        <div class="detail-grid">
+            <div class="detail-cover">
+                <img src="{{ asset(game.coverImage) }}" alt="Okładka gry {{ game.title }}" width="400" height="560">
+            </div>
+
+            <div class="detail-info">
+                {% if game.featured %}
+                    <span class="badge-featured badge-static">★ Polecane przez redakcję</span>
+                {% endif %}
+                <h1>{{ game.title }}</h1>
+                <p class="detail-tagline">{{ game.tagline }}</p>
+
+                <dl class="detail-meta">
+                    <div>
+                        <dt>Twórca</dt>
+                        <dd>{{ game.developer }}</dd>
+                    </div>
+                    <div>
+                        <dt>Premiera</dt>
+                        <dd>{{ game.releaseDate|date('d.m.Y') }}</dd>
+                    </div>
+                    <div>
+                        <dt>Gatunek</dt>
+                        <dd><a href="{{ path('game_index', {genre: game.genre}) }}" class="inline-link">{{ game.genre }}</a></dd>
+                    </div>
+                </dl>
+
+                {% if game.tags is not empty %}
+                    <div class="tag-list" aria-label="Tagi">
+                        {% for tag in game.tags %}
+                            <span class="tag">{{ tag }}</span>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <div class="detail-description">
+                    {% for paragraph in game.description|split("\n\n") %}
+                        {% if paragraph|trim is not empty %}
+                            <p>{{ paragraph|trim|nl2br }}</p>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+
+                <div class="detail-actions">
+                    {% if game.storeUrl %}
+                        <a href="{{ game.storeUrl }}" class="btn btn-primary" target="_blank" rel="noopener noreferrer nofollow">
+                            Otwórz stronę gry ↗
+                        </a>
+                    {% endif %}
+                    <a href="{{ path('game_index') }}" class="btn btn-ghost">← Wróć do katalogu</a>
+                </div>
+            </div>
+        </div>
+
+        {% if related is not empty %}
+            <section class="related-section">
+                <h2>Więcej z gatunku {{ game.genre }}</h2>
+                <div class="related-grid">
+                    {% for item in related %}
+                        <a href="{{ path('game_show', {slug: item.slug}) }}" class="related-card">
+                            <img src="{{ asset(item.coverImage) }}" alt="" width="64" height="90" loading="lazy">
+                            <div>
+                                <strong>{{ item.title }}</strong>
+                                <span>{{ item.developer }} · {{ item.releaseDate|date('Y') }}</span>
+                            </div>
+                        </a>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+    </article>
+{% endblock %}

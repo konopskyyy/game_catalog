@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" role="img" aria-label="Cuphead SHOWTIME">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4a0f0f"/>
+      <stop offset="100%" stop-color="#8f2424"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#ffd166" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#ffd166" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="560" fill="url(#bg)"/>
+  <rect width="400" height="560" fill="url(#glow)"/>
+  <circle cx="200" cy="205" r="135" fill="none" stroke="#ffd166" stroke-opacity="0.35" stroke-width="2"/>
+  <circle cx="200" cy="205" r="105" fill="none" stroke="#ffd166" stroke-opacity="0.2" stroke-width="1.5"/>
+  <g fill="#ffd166" stroke="#ffd166" stroke-linejoin="round" stroke-linecap="round">
+    
+  <path d="M150 135 L250 135 L240 255 C238 275 220 285 200 285 C180 285 162 275 160 255 Z" stroke="none" fill="#fff5e1"/>
+  <path d="M248 155 C288 155 288 225 242 225" fill="none" stroke="#fff5e1" stroke-width="14"/>
+  <ellipse cx="200" cy="135" rx="56" ry="12" stroke="none" fill="#e8d4b0"/>
+  <circle cx="182" cy="198" r="7" fill="#1a0b0b" stroke="none"/>
+  <circle cx="218" cy="198" r="7" fill="#1a0b0b" stroke="none"/>
+  <path d="M160 118 C165 95 190 92 195 112 Z" stroke="none"/>
+
+  </g>
+  <text x="32" y="452" font-family="Segoe UI, Arial, sans-serif" font-size="36" font-weight="800" fill="#ffffff" stroke="none" letter-spacing="-0.5">Cuphead</text>
+  <text x="32" y="495" font-family="Segoe UI, Arial, sans-serif" font-size="36" font-weight="800" fill="#ffd166" stroke="none" letter-spacing="-0.5">SHOWTIME</text>
+  <rect x="32" y="515" width="54" height="4" rx="2" fill="#ffd166" stroke="none"/>
+</svg>
