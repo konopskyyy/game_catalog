@@ -1,14 +1,16 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}{{ game.title }} — IndieShelf{% endblock %}
+{% block title %}{{ game.title }} — Poziom Jeden{% endblock %}
 
 {% block body %}
     <article class="container detail-page">
         <nav class="breadcrumbs" aria-label="Ścieżka nawigacji">
             <a href="{{ path('game_index') }}">Katalog gier</a>
             <span aria-hidden="true">/</span>
-            <a href="{{ path('game_index', {genre: game.genre}) }}">{{ game.genre }}</a>
-            <span aria-hidden="true">/</span>
+            {% for type in game.types %}
+                <a href="{{ path('game_index', {type: type}) }}">{{ type|type_label }}</a>
+                <span aria-hidden="true">/</span>
+            {% endfor %}
             <span>{{ game.title }}</span>
         </nav>
 
@@ -34,8 +36,12 @@
                         <dd>{{ game.releaseDate|date('d.m.Y') }}</dd>
                     </div>
                     <div>
-                        <dt>Gatunek</dt>
-                        <dd><a href="{{ path('game_index', {genre: game.genre}) }}" class="inline-link">{{ game.genre }}</a></dd>
+                        <dt>Typy</dt>
+                        <dd>
+                            {% for type in game.types %}
+                                <a href="{{ path('game_index', {type: type}) }}" class="inline-link">{{ type|type_label }}</a>{% if not loop.last %},{% endif %}
+                            {% endfor %}
+                        </dd>
                     </div>
                 </dl>
 
@@ -68,7 +74,7 @@
 
         {% if related is not empty %}
             <section class="related-section">
-                <h2>Więcej z gatunku {{ game.genre }}</h2>
+                <h2>Więcej z typu {{ game.types|first|type_label }}</h2>
                 <div class="related-grid">
                     {% for item in related %}
                         <a href="{{ path('game_show', {slug: item.slug}) }}" class="related-card">

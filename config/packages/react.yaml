@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../schema.json
+react:
+    # plain ES modules only: JSX would need a build step
+    name_glob: ['*.js']

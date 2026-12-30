@@ -29,7 +29,7 @@ final class GameControllerTest extends WebTestCase
         self::assertCount(9, $client->getCrawler()->filter('.game-card'));
     }
 
-    public function testFilterByQueryAndGenre(): void
+    public function testFilterByQueryAndType(): void
     {
         $client = static::createClient();
         $client->request('GET', '/gry', ['q' => 'Celeste']);
@@ -38,13 +38,15 @@ final class GameControllerTest extends WebTestCase
         self::assertCount(1, $client->getCrawler()->filter('.game-card'));
         self::assertSelectorTextContains('.card-title', 'Celeste');
 
-        $client->request('GET', '/gry', ['genre' => 'Roguelike']);
+        $client->request('GET', '/gry', ['type' => 'Roguelike']);
         self::assertResponseIsSuccessful();
-        $cards = $client->getCrawler()->filter('.game-card .genre-pill');
-        self::assertCount(2, $cards);
-        foreach ($cards as $card) {
-            self::assertSame('Roguelike', trim($card->textContent));
-        }
+        self::assertCount(3, $client->getCrawler()->filter('.game-card'));
+        self::assertSelectorTextContains('.active-filter', 'Roguelike');
+        self::assertSelectorTextContains('.chip-active .chip-count', '3');
+
+        // A LIKE wildcard is not a type.
+        $client->request('GET', '/gry', ['type' => '%']);
+        self::assertSelectorExists('.empty-state');
     }
 
     public function testPaginationKeepsFilters(): void
@@ -67,6 +69,12 @@ final class GameControllerTest extends WebTestCase
         self::assertSelectorTextContains('h1', 'Hollow Knight');
         self::assertSelectorTextContains('.detail-meta', 'Team Cherry');
         self::assertSelectorNotExists('turbo-frame#games');
+
+        $related = $client->getCrawler()->filter('.related-card strong')->each(static fn ($node): string => $node->text());
+        self::assertSame(['Hades', 'Dead Cells', 'Cuphead'], $related);
+
+        $client->request('GET', '/gry/celeste');
+        self::assertSelectorNotExists('.related-section');
 
         $client->request('GET', '/gry/nie-ma-takiej-gry-xyz');
         self::assertResponseStatusCodeSame(404);

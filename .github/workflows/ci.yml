@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: Code style and static analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, mbstring, pdo_pgsql
+          coverage: none
+      # Keeps the downloaded packages between runs, so composer install is faster.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+      - run: composer validate --strict
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/php-cs-fixer check --diff
+      - run: vendor/bin/phpcs
+      # composer install has already built the dev container that Psalm reads.
+      - run: vendor/bin/psalm --no-progress --output-format=github
+      - run: bin/console lint:container
+      - run: bin/console lint:twig templates
+      - run: bin/console lint:yaml config
+
+  tests:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: PHPUnit
+            command: php bin/phpunit
+            coverage: none
+          - name: Mutation testing
+            command: vendor/bin/infection --no-progress --logger-github=true
+            coverage: pcov
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, mbstring, pdo_pgsql
+          coverage: ${{ matrix.coverage }}
+      # Keeps the downloaded packages between runs, so composer install is faster.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+      - run: composer install --no-interaction --no-progress
+      # The same database as on a developer machine. .env points to it.
+      - name: Start PostgreSQL
+        run: docker compose up -d --wait database
+      - name: Create the test database
+        run: bin/console doctrine:database:create --env=test
+      - name: Run migrations
+        run: bin/console doctrine:migrations:migrate --env=test --no-interaction
+      # The fixtures are in src/Infrastructure/DataFixtures.
+      - name: Load fixtures
+        run: bin/console doctrine:fixtures:load --env=test --no-interaction --purge-with-truncate
+      - name: Validate the schema
+        run: bin/console doctrine:schema:validate --env=test
+      - run: ${{ matrix.command }}

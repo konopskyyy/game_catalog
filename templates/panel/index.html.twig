@@ -1,0 +1,11 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Moje gry — Poziom Jeden{% endblock %}
+
+{% block body %}
+    <section class="container detail-page">
+        <h1>Moje gry</h1>
+        <p><a href="{{ path('panel_game_new') }}" class="btn btn-primary">Dodaj grę</a></p>
+        <div class="react-games-manager" {{ react_component('GamesManager', props) }}></div>
+    </section>
+{% endblock %}

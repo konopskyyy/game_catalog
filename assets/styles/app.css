@@ -265,7 +265,7 @@ button, input, select {
     border-color: var(--accent);
 }
 
-.genre-chips {
+.type-chips {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
@@ -405,7 +405,13 @@ button, input, select {
     margin-bottom: 0.65rem;
 }
 
-.genre-pill {
+.type-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.type-pill {
     font-size: 0.74rem;
     font-weight: 600;
     color: var(--accent-2);
@@ -725,4 +731,94 @@ a.page-link:hover {
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+}
+
+.login-form {
+    display: grid;
+    gap: 1rem;
+    max-width: 22rem;
+}
+
+.form-error {
+    color: var(--accent-strong);
+}
+
+.logout-form button {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.dictionary-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: 22rem;
+}
+
+.flash-success {
+    color: var(--accent-2);
+}
+
+.flash-error {
+    color: var(--accent-strong);
+}
+
+/* Panel */
+.game-form {
+    display: grid;
+    gap: 1rem;
+    max-width: 40rem;
+}
+
+.game-form input:not([type="checkbox"]),
+.game-form textarea {
+    font: inherit;
+    color: var(--text);
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.55rem 0.75rem;
+}
+
+.game-form [aria-invalid="true"] {
+    border-color: var(--accent);
+}
+
+.type-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.manager-list {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+}
+
+.manager-list li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.manager-info {
+    display: grid;
+    flex: 1;
+}
+
+.manager-info span {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.brand-mark svg {
+    display: block;
 }

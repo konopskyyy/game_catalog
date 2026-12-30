@@ -1,6 +1,6 @@
-# IndieShelf: szkielet katalogu gier indie
+# Poziom Jeden: katalog gier twórców
 
-Szkielet aplikacji webowej w **Symfony 8.2**, **PHP 8.4** i **Symfony UX** (Turbo Frames + Stimulus), oparty o **AssetMapper + Importmap**. Nie wymaga Node.js ani bundlera.
+Szkielet aplikacji webowej w **Symfony 8.2**, **PHP 8.4** i **Symfony UX** (Turbo Frames, Stimulus, React), oparty o **AssetMapper + Importmap**. Nie wymaga Node.js ani bundlera.
 
 ## Stack
 
@@ -8,6 +8,8 @@ Szkielet aplikacji webowej w **Symfony 8.2**, **PHP 8.4** i **Symfony UX** (Turb
 - **Symfony UX Turbo** (`symfony/ux-turbo`): nawigacja Turbo Drive oraz katalog w `<turbo-frame id="games">`
 - **Stimulus** (`symfony/stimulus-bundle`): kontroler `filter_form_controller.js` (debounce wyszukiwania, automatyczne wysyłanie formularza przy zmianie filtrów, przywracanie fokusu)
 - **AssetMapper + Importmap**: CSS, JavaScript i okładki SVG serwowane lokalnie bez CDN
+- **React 19** (`symfony/ux-react`): formularze paneli jako moduły ES z `React.createElement`, bez JSX
+- **Symfony Messenger**: szyny CQRS `command.bus` i `query.bus`
 - **PostgreSQL 16** w kontenerze Docker (lokalnie dostępny na `127.0.0.1:5433`)
 - **PHPUnit** i **Docker Compose + Makefile**
 
@@ -19,7 +21,7 @@ Wymagania na komputerze hosta: Docker z wtyczką Compose v2, `make`, `python3` o
 ./install.sh
 ```
 
-Instalator buduje obraz PHP 8.4-FPM, instaluje Symfony 8.2 przez Composera, tworzy migrację, ładuje fixtures (12 gier indie), uruchamia testy i sprawdza odpowiedź HTTP przez Nginx.
+Instalator buduje obraz PHP 8.4-FPM, instaluje Symfony 8.2 przez Composera, instaluje zależności z `composer.lock`, wykonuje migracje, ładuje fixtures (3 konta, 7 typów, 12 gier), uruchamia testy i sprawdza odpowiedź HTTP przez Nginx.
 Automatycznie dobiera wolne porty: HTTP zaczynając od `8080` oraz PostgreSQL zaczynając od `5433`. Wybrane porty zapisuje w pliku `.env` (`HTTP_PORT`, `DB_PORT`).
 
 Po instalacji katalog jest dostępny pod adresem: **http://localhost:8080/gry**
@@ -38,9 +40,14 @@ make logs          # = docker compose logs -f --tail=100
 make shell         # = docker compose exec php bash
 make test          # przygotowuje bazę testową i uruchamia PHPUnit
 make migrate       # = docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction
-make fixtures      # ponowne załadowanie 12 gier na bazie dev (UWAGA: czyści tabelę games!)
+make fixtures      # ponowne załadowanie fixtures na bazie dev (UWAGA: czyści wszystkie tabele!)
 make assets        # = docker compose exec -T php php bin/console asset-map:compile
 make lint          # walidacja kontenera DI, Twig, YAML i schematu Doctrine
+make cs            # styl kodu (PHP CS Fixer); make cs-fix poprawia pliki
+make sniff         # PHP_CodeSniffer
+make psalm         # analiza statyczna (Psalm)
+make mutation      # testy mutacyjne (Infection), kilka minut
+make qa            # wszystkie kontrole, które uruchamia GitHub Actions
 make cache         # = docker compose exec -T php php bin/console cache:clear
 ```
 
@@ -53,25 +60,59 @@ make composer c="require symfony/ux-autocomplete"
 
 Jeśli projekt trafi do repozytorium git i zostanie sklonowany bez `vendor/`, przygotowanie środowiska robi `make init`.
 
-## Struktura aplikacji
+## Kontrola jakości i CI
 
-| Ścieżka | Opis |
+Workflow `.github/workflows/ci.yml` uruchamia się dla pull requestów i pushy do `main`. Ma trzy joby: styl i analizę statyczną, testy PHPUnit oraz testy mutacyjne.
+
+- `psalm-baseline.xml` zawiera błędy Psalma, które istniały przy jego dodaniu. CI blokuje tylko nowe błędy.
+- `infection.json5` ustawia minimalny MSI na 70%. Podnieś próg, gdy testy się poprawią.
+- Po zmianie `docker/php/Dockerfile` przebuduj obraz (`make build`).
+
+## Konta z fixtures
+
+| E-mail | Hasło | Rola |
+| --- | --- | --- |
+| `admin@poziomjeden.pl` | `admin12345` | `ROLE_ADMIN` |
+| `dev@poziomjeden.pl` | `dev12345` | `ROLE_USER` |
+| `dev2@poziomjeden.pl` | `dev12345` | `ROLE_USER` |
+
+Konta służą tylko do pracy lokalnej i testów.
+
+## Trasy
+
+| Trasa | Opis |
 | --- | --- |
-| `src/Entity/Game.php` | Encja gry: tytuł, slug, opis, tagline, twórca, gatunek, tagi (JSON), data premiery, okładka, link do sklepu, flaga polecana |
-| `src/Repository/GameRepository.php` | Wyszukiwanie tekstowe, filtr gatunku, whitelistowa lista sortowań, stronicowanie, podobne gry |
-| `src/Controller/GameController.php` | Trasy `/` (przekierowanie), `/gry` (katalog) oraz `/gry/{slug}` (szczegóły) |
-| `templates/game/index.html.twig` | Widok katalogu w `<turbo-frame id="games" data-turbo-action="advance">` |
-| `templates/game/show.html.twig` | Widok szczegółów gry (pełna strona; linki z karty mają `data-turbo-frame="_top"`) |
-| `assets/controllers/filter_form_controller.js` | Kontroler Stimulus obsługujący filtrowanie formularza |
-| `assets/styles/app.css` | Ciemny motyw w czystym CSS (zmienne CSS, CSS Grid, responsywność) |
-| `assets/images/covers/` | Lokalne ilustracje SVG okładek (12 plików) |
-| `migrations/` | Migracje Doctrine wygenerowane z metadanych ORM |
-| `tests/Controller/GameControllerTest.php` | Testy funkcjonalne listy, filtrów, paginacji i szczegółów |
+| `/gry`, `/gry/{slug}` | Katalog i szczegóły gry |
+| `/login` | Logowanie (wylogowanie: formularz w nagłówku) |
+| `/panel` | Gry zalogowanego twórcy: dodawanie, edycja, usuwanie |
+| `/admin` | Wszystkie gry i słownik typów (`ROLE_ADMIN`) |
+| `/panel/api/gry` | JSON dla komponentów React |
+
+Komendy konsoli (`make console c="..."`): `app:games:list`, `app:games:create`, `app:games:update`, `app:games:delete`, `app:dictionary:list`.
+
+## Architektura
+
+| Moduł | Zawartość |
+| --- | --- |
+| `src/Catalog/Game` | Gry: encja, komendy, zapytania, repozytorium, okładki, kontrolery, komendy CLI |
+| `src/Catalog/Dictionary` | Słownik typów: encja, komendy, walidator, etykiety, kontroler, komenda CLI |
+| `src/Auth` | Użytkownicy i logowanie: encja `User`, repozytorium, `/login`, konta z fixtures |
+| `src/Shared` | Szyny `command.bus` i `query.bus` |
+
+W `Game`, `Dictionary` i `Auth` kod dzieli się na warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. W `Application` każda komenda i każde zapytanie ma własny katalog z handlerem. `Game` może zależeć od `Dictionary` i `Auth`, ale nie odwrotnie.
+
+Zależności są skierowane do wewnątrz. Pilnuje tego `tests/Architecture/LayerDependenciesTest.php`.
+
+Gra ma listę typów (`Game.types`) z wartościami ze słownika i jednego właściciela. Przesłane okładki trafiają do `public/uploads/covers/`.
+
+## Instalator
+
+`install.sh` zawiera kopię plików projektu. Po zmianie w repozytorium wygeneruj go ponownie: `bin/build-installer.sh`.
 
 ## Jak działa filtrowanie z Turbo Frames
 
-1. Formularz filtrów, chipy gatunków, lista wyników i stronicowanie znajdują się wewnątrz jednego `<turbo-frame id="games">`, więc każda zmiana aktualizuje także stan kontrolek formularza.
-2. Atrybut `data-turbo-action="advance"` aktualizuje adres w pasku przeglądarki (`?q=...&genre=...`), dzięki czemu przyciski Wstecz/Dalej działają zgodnie z oczekiwaniami.
+1. Formularz filtrów, chipy typów, lista wyników i stronicowanie znajdują się wewnątrz jednego `<turbo-frame id="games">`, więc każda zmiana aktualizuje także stan kontrolek formularza.
+2. Atrybut `data-turbo-action="advance"` aktualizuje adres w pasku przeglądarki (`?q=...&type=...`), dzięki czemu przyciski Wstecz/Dalej działają zgodnie z oczekiwaniami.
 3. Linki do szczegółów gry mają `data-turbo-frame="_top"`, więc otwierają pełną stronę szczegółów poza ramką `games`.
 4. Bez JavaScriptu aplikacja nadal działa: formularz GET i klasyczne linki zwracają filtrowane strony HTML.
 
@@ -82,10 +123,14 @@ W katalogu `openspec/` znajduje się pełna specyfikacja zachowania tego szkiele
 | Plik specyfikacji | Zakres |
 | --- | --- |
 | `openspec/specs/katalog-gier/spec.md` | Widok `/gry`, przekierowanie `/`, karty gier, nawigacja, odmiana liczby wyników, stan pusty |
-| `openspec/specs/filtrowanie-i-sortowanie/spec.md` | Wyszukiwanie `q`, filtr `genre`, whitelist `sort` (4 opcje), paginacja po 9, chipy, czyszczenie |
+| `openspec/specs/filtrowanie-i-sortowanie/spec.md` | Wyszukiwanie `q`, filtr `type`, whitelist `sort` (4 opcje), paginacja po 9, chipy, czyszczenie |
 | `openspec/specs/szczegoly-gry/spec.md` | Widok `/gry/{slug}`, metadane, tagi, link do sklepu, podobne gry, błąd 404 |
 | `openspec/specs/turbo-stimulus-i-assety/spec.md` | Turbo Frame `games`, Stimulus `filter-form` (debounce 350 ms, fokus), Importmap, ciemny CSS |
 | `openspec/specs/model-i-dane-gier/spec.md` | Encja `Game`, walidacje, migracje, baza `_test`, 12 gier z fixtures, okładki SVG, testy |
+| `openspec/specs/architektura-cqrs/spec.md` | Warstwy, szyny CQRS, komendy CLI |
+| `openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md` | Konta, logowanie, role i uprawnienia |
+| `openspec/specs/slownik-i-typy-gier/spec.md` | Słownik i typy gier |
+| `openspec/specs/panel-admina-i-formularze-react/spec.md` | Panele, React, API JSON, upload |
 | `openspec/specs/srodowisko-docker-i-instalator/spec.md` | Docker Compose, Makefile, `install.sh`, uprawnienia UID/GID, zakaz deployu i Node.js |
 
 Ważne szczegóły:

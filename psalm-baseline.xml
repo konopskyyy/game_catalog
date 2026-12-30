@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<files psalm-version="7.59.1@1b279315b2bf7afaefd27c6a642cf77a10d2ba37">
+  <file src="src/Auth/Domain/Entity/User.php">
+    <LessSpecificReturnStatement>
+      <code><![CDATA[$this->email]]></code>
+    </LessSpecificReturnStatement>
+    <MoreSpecificReturnType>
+      <code><![CDATA[string]]></code>
+    </MoreSpecificReturnType>
+  </file>
+  <file src="src/Catalog/Dictionary/Infrastructure/Persistence/Doctrine/DictionaryEntryRepository.php">
+    <LessSpecificReturnStatement>
+      <code><![CDATA[$this->createQueryBuilder('d')
+            ->select('d.value')
+            ->andWhere('d.key = :key')
+            ->setParameter('key', $key)
+            ->orderBy('d.value', 'ASC')
+            ->getQuery()
+            ->getSingleColumnResult()]]></code>
+    </LessSpecificReturnStatement>
+    <MoreSpecificReturnType>
+      <code><![CDATA[array]]></code>
+    </MoreSpecificReturnType>
+  </file>
+  <file src="src/Catalog/Game/Application/Common/GameDto.php">
+    <PossiblyNullReference>
+      <code><![CDATA[getEmail]]></code>
+      <code><![CDATA[getId]]></code>
+    </PossiblyNullReference>
+  </file>
+  <file src="src/Catalog/Game/Application/DeleteGame/DeleteGameHandler.php">
+    <PossiblyNullReference>
+      <code><![CDATA[getId]]></code>
+    </PossiblyNullReference>
+  </file>
+  <file src="src/Catalog/Game/Application/UpdateGame/UpdateGameHandler.php">
+    <PossiblyNullReference>
+      <code><![CDATA[getId]]></code>
+    </PossiblyNullReference>
+  </file>
+  <file src="src/Catalog/Game/Infrastructure/Persistence/Doctrine/GameRepository.php">
+    <LessSpecificReturnStatement>
+      <code><![CDATA[$qb->andWhere($qb->expr()->orX(...$sharesType))
+            ->andWhere('g.id != :id')
+            ->setParameter('id', $game->getId(), UuidType::NAME)
+            ->orderBy('g.featured', 'DESC')
+            ->addOrderBy('g.releaseDate', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult()]]></code>
+    </LessSpecificReturnStatement>
+    <MoreSpecificReturnType>
+      <code><![CDATA[list<Game>]]></code>
+    </MoreSpecificReturnType>
+  </file>
+  <file src="src/Catalog/Game/Infrastructure/Storage/LocalCoverStorage.php">
+    <PossiblyNullArrayOffset>
+      <code><![CDATA[self::EXTENSIONS]]></code>
+    </PossiblyNullArrayOffset>
+    <TaintedFile>
+      <code><![CDATA[copy($file->getPathname(), $this->publicDir.'/'.$path)]]></code>
+      <code><![CDATA[unlink($file)]]></code>
+    </TaintedFile>
+  </file>
+  <file src="src/Catalog/Game/Presentation/Controller/PanelGameController.php">
+    <ArgumentTypeCoercion>
+      <code><![CDATA[$request->getPayload()->get('_csrf_token')]]></code>
+    </ArgumentTypeCoercion>
+    <LessSpecificReturnStatement>
+      <code><![CDATA[$this->getUser()]]></code>
+    </LessSpecificReturnStatement>
+    <MoreSpecificReturnType>
+      <code><![CDATA[User]]></code>
+    </MoreSpecificReturnType>
+    <NullableReturnStatement>
+      <code><![CDATA[$this->getUser()]]></code>
+    </NullableReturnStatement>
+  </file>
+  <file src="src/Catalog/Game/Presentation/EventListener/ApiExceptionListener.php">
+    <PossiblyInvalidArrayOffset>
+      <code><![CDATA[$errors[strtok($violation->getPropertyPath(), '[')]]]></code>
+    </PossiblyInvalidArrayOffset>
+  </file>
+  <file src="tests/Command/CliTest.php">
+    <PossiblyNullArgument>
+      <code><![CDATA[self::$kernel]]></code>
+    </PossiblyNullArgument>
+  </file>
+  <file src="tests/Controller/PanelTest.php">
+    <PossiblyFalseArgument>
+      <code><![CDATA[$png]]></code>
+      <code><![CDATA[$png]]></code>
+      <code><![CDATA[$text]]></code>
+      <code><![CDATA[$text = tempnam(sys_get_temp_dir(), 'cover')]]></code>
+      <code><![CDATA[$this->client->getResponse()->getContent()]]></code>
+    </PossiblyFalseArgument>
+    <PossiblyNullArgument>
+      <code><![CDATA[$crawler->filter($selector)->attr('data-symfony--ux-react--react-props-value')]]></code>
+      <code><![CDATA[static::getContainer()->get(UserRepositoryInterface::class)->findOneByEmail($name.'@poziomjeden.pl')]]></code>
+    </PossiblyNullArgument>
+    <PossiblyNullReference>
+      <code><![CDATA[getId]]></code>
+    </PossiblyNullReference>
+  </file>
+  <file src="tests/bootstrap.php">
+    <PossiblyUndefinedArrayOffset>
+      <code><![CDATA[$_SERVER['APP_DEBUG']]]></code>
+    </PossiblyUndefinedArrayOffset>
+  </file>
+</files>
