@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<ruleset xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/squizlabs/php_codesniffer/phpcs.xsd">
+
+    <arg name="basepath" value="."/>
+    <arg name="cache" value=".phpcs-cache"/>
+    <arg name="colors"/>
+    <arg name="extensions" value="php"/>
+
+    <!-- PHP CS Fixer owns the style. These rules contradict its @Symfony rule set. -->
+    <rule ref="PSR12">
+        <exclude name="PSR12.Operators.OperatorSpacing.NoSpaceBefore"/>
+        <exclude name="PSR12.Operators.OperatorSpacing.NoSpaceAfter"/>
+        <exclude name="Generic.Files.LineLength"/>
+    </rule>
+
+    <file>bin/</file>
+    <file>config/</file>
+    <file>public/</file>
+    <file>migrations/</file>
+    <file>src/</file>
+    <file>tests/</file>
+
+    <!-- Both files are generated. -->
+    <exclude-pattern>config/bundles\.php$</exclude-pattern>
+    <exclude-pattern>config/reference\.php$</exclude-pattern>
+
+</ruleset>

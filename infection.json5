@@ -1,0 +1,15 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {
+        "directories": ["src"],
+        "excludes": ["DataFixtures"]
+    },
+    "logs": {
+        "text": "var/infection/infection.log",
+        "summary": "var/infection/summary.log"
+    },
+    // The tests share one database.
+    "threads": 1,
+    // The score of the current tests. Raise it when tests improve.
+    "minMsi": 70
+}

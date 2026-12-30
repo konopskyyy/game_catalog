@@ -1,12 +1,12 @@
 import { Controller } from '@hotwired/stimulus';
 
 const DEBOUNCE_MS = 350;
-const FOCUS_KEY = 'indieshelf.filterFocus';
+const FOCUS_KEY = 'poziomjeden.filterFocus';
 
 /**
  * Automatycznie wysyła formularz filtrów do Turbo Frame:
  * - przy wpisywaniu w wyszukiwarkę (debounce, z zachowaniem fokusu kursora),
- * - przy zmianie listy gatunku lub sortowania.
+ * - przy zmianie listy typów lub sortowania.
  */
 export default class extends Controller {
     static targets = ['query'];

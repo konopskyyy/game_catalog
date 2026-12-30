@@ -21,6 +21,8 @@ RUN apt-get update \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && JOBS="$(nproc)" && if [ "$JOBS" -gt 4 ]; then JOBS=4; fi \
     && docker-php-ext-install -j"$JOBS" pdo_pgsql mbstring intl zip gd exif pcntl opcache \
+    && pecl install pcov \
+    && docker-php-ext-enable pcov \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
