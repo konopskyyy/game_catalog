@@ -37,46 +37,46 @@ System SHALL akceptować wyłącznie klucze `featured` (Polecane), `newest` (Naj
 #### Scenario: Domyślne sortowanie polecanych
 
 - **WHEN** klient pobiera `/gry` bez parametru `sort`
-- **THEN** jako pierwsze na liście pojawiają się gry z `featured = true` posortowane od najnowszej daty premiery, a potem alfabetycznie
+- **THEN** jako pierwsze w propsach `games` pojawiają się gry z `featured = true` posortowane od najnowszej daty premiery, a potem alfabetycznie.
 
 #### Scenario: Sortowanie alfabetyczne tytułów
 
 - **WHEN** klient pobiera `/gry?sort=title`
-- **THEN** pierwszą kartą na stronie jest „Celeste”, a kolejne karty układają się alfabetycznie po tytule
+- **THEN** pierwszą kartą w propsach jest „Celeste”, a kolejne układają się alfabetycznie po tytule.
 
 #### Scenario: Sortowanie od najnowszych i od najstarszych premier
 
 - **WHEN** klient pobiera `/gry?sort=oldest`
-- **THEN** pierwszą grą jest „Terraria” (premiera 2011-05-16)
+- **THEN** pierwszą grą w propsach jest „Terraria” (premiera 2011-05-16).
 
 #### Scenario: Odrzucenie nieznanej wartości sortowania
 
 - **WHEN** klient pobiera `/gry?sort=g.title;DELETE`
-- **THEN** system stosuje sortowanie `featured`, opcja „Polecane” w `<select>` ma atrybut `selected` i strona odpowiada kodem `200`
+- **THEN** system stosuje sortowanie `featured`, props `filters.sort` ma wartość `featured`, komponent `Catalog` zaznacza opcję „Polecane” w `<select name="sort">` i strona odpowiada kodem `200`.
 
 ### Requirement: Stronicowanie po 9 gier na stronę
 
-System SHALL wyświetlać maksymalnie 9 gier na stronę (`PER_PAGE = 9`); nawigacja `.pagination` jest renderowana tylko wtedy, gdy liczba stron `pages` jest większa niż 1, a linki stron zachowują parametry `sort` zawsze oraz `q` i `type`, gdy są niepuste.
+System SHALL wyświetlać maksymalnie 9 gier na stronę (`PER_PAGE = 9`); komponent `Catalog.js` renderuje nawigację `.pagination` tylko wtedy, gdy `pageCount` jest większe niż 1, a przygotowane przez `UiProps` adresy `pages[].url` zachowują parametr `sort` zawsze oraz `q` i `type`, gdy są niepuste.
 
 #### Scenario: Pierwsza strona katalogu
 
 - **WHEN** klient pobiera `/gry` przy 12 grach
-- **THEN** strona zawiera 9 kart `.game-card`, nawigację z 2 numerami stron i nieaktywny przycisk „← Poprzednia”.
+- **THEN** propsy zawierają 9 kart, `pageCount = 2` i nieaktywny przycisk „← Poprzednia”.
 
 #### Scenario: Druga strona sortowania alfabetycznego
 
 - **WHEN** klient pobiera `/gry?sort=title&page=2` przy 12 grach w bazie
-- **THEN** strona zawiera dokładnie 3 karty `.game-card` (Stardew Valley, Terraria, Undertale) i `.page-current` z wartością `2`.
+- **THEN** propsy zawierają dokładnie 3 karty (Stardew Valley, Terraria, Undertale), `page = 2` i `pages[1].current = true`.
 
 #### Scenario: Link stronicowania przenosi aktywne filtry
 
 - **WHEN** klient pobiera stronę katalogu z parametrami `q`, `type`, `sort` i liczbą stron `pages` większą niż 1
-- **THEN** każdy link numeru strony w `.pagination` zawiera w `href` parametry `sort` oraz niepuste `q` i `type` oraz właściwy numer `page`.
+- **THEN** każdy adres w `pages[].url` zawiera parametry `sort`, niepuste `q` i `type` oraz właściwy numer `page`.
 
 #### Scenario: Stan przycisków na ostatniej stronie
 
 - **WHEN** klient pobiera `/gry?page=2` przy 12 grach
-- **THEN** przycisk „Następna →” jest wyłączonym elementem `<span>` bez odnośnika, a „← Poprzednia” jest linkiem z `rel="prev"` do strony 1.
+- **THEN** `nextUrl` jest `null` (przycisk „Następna →” nieaktywny), a `prevUrl` prowadzi do strony 1 (z parametrem `page=1`), a odnośnik ma atrybut `rel="prev"`.
 
 ### Requirement: Normalizacja numeru strony do dozwolonego zakresu
 
@@ -85,41 +85,41 @@ System SHALL korygować numery stron spoza zakresu: wartości mniejsze od 1 oraz
 #### Scenario: Strona ujemna lub zerowa
 
 - **WHEN** klient pobiera `/gry?page=0` lub `/gry?page=-5`
-- **THEN** serwer odpowiada kodem `200` i zwraca pierwszą stronę z 9 kartami oraz `.page-current` równym `1`.
+- **THEN** serwer odpowiada kodem `200`, propsy zawierają `page = 1` i 9 kart, a `pages[0].current = true`.
 
 #### Scenario: Strona poza zakresem
 
 - **WHEN** klient pobiera `/gry?page=999`
-- **THEN** serwer odpowiada kodem `200` i zwraca ostatnią stronę (strona 2 z 3 kartami przy 12 grach).
+- **THEN** serwer odpowiada kodem `200`, propsy zawierają ostatnią stronę (`page = 2`, 3 karty przy 12 grach).
 
 #### Scenario: Brak stronicowania gdy wyniki mieszczą się na jednej stronie
 
 - **WHEN** klient pobiera `/gry?type=platformer` (1 gra z typem Platformówka w bazie)
-- **THEN** strona pokazuje 1 kartę i nie zawiera elementu `nav.pagination`.
+- **THEN** propsy zawierają 1 kartę i `pageCount = 1`, więc komponent nie renderuje `nav.pagination`.
 
 ### Requirement: Czyszczenie filtrów i spójność chipów z sortowaniem
 
-Formularz filtrów SHALL mieć przycisk wysyłający „Filtruj” oraz warunkowy odnośnik „Wyczyść” widoczny tylko przy aktywnych filtrach (niepuste `q` lub `type`, albo `sort` inne niż `featured`); chipy typów zachowują bieżące `q` i `sort` oraz resetują numer strony do 1.
+`UiProps` SHALL przygotować `clearUrl` dla aktywnych filtrów (niepuste `q` lub `type`, albo `sort` inne niż `featured`) oraz adresy chipów zachowujące bieżące `q` i `sort` i resetujące numer strony do 1; `Catalog.js` SHALL renderować przycisk „Filtruj” i warunkowy odnośnik „Wyczyść” tylko przy aktywnych filtrach.
 
 #### Scenario: Przycisk Wyczyść przy domyślnym widoku
 
 - **WHEN** klient pobiera `/gry` bez parametrów
-- **THEN** w panelu filtrów nie ma odnośnika „Wyczyść”.
+- **THEN** props `clearUrl` jest `null` i komponent nie renderuje odnośnika „Wyczyść”.
 
 #### Scenario: Przycisk Wyczyść przy zmienionym sortowaniu
 
 - **WHEN** klient pobiera `/gry?sort=newest`
-- **THEN** w panelu filtrów pojawia się odnośnik „Wyczyść” prowadzący do `/gry`.
+- **THEN** props `clearUrl` ma wartość `/gry` i komponent renderuje odnośnik „Wyczyść” prowadzący do `/gry`.
 
 #### Scenario: Chip typu zachowuje frazę i sortowanie, ale wraca na pierwszą stronę
 
-- **WHEN** użytkownik na adresie `/gry?q=the&sort=title&page=2` klika chip typu np. „RPG”
-- **THEN** adres chipa prowadzi do `/gry` z parametrami `q=the`, `sort=title` i `type=rpg` bez parametru `page`.
+- **WHEN** użytkownik na adresie `/gry?q=the&sort=title&page=2` klika chip typu „RPG”
+- **THEN** adres `types[].url` tego chipa w propsach prowadzi do `/gry` z parametrami `q=the`, `sort=title` i `type=rpg` bez parametru `page`.
 
 #### Scenario: Chip Wszystkie usuwa typ z zachowaniem frazy i sortowania
 
 - **WHEN** użytkownik na adresie `/gry?q=the&type=rpg&sort=newest&page=2` kliknie chip „Wszystkie”
-- **THEN** odnośnik chipa „Wszystkie” prowadzi do `/gry` z parametrami `q=the` i `sort=newest` oraz bez parametrów `type` i `page`.
+- **THEN** `chipAllUrl` w propsach prowadzi do `/gry` z parametrami `q=the` i `sort=newest` oraz bez parametrów `type` i `page`.
 
 ### Requirement: Filtrowanie po typie
 
@@ -142,25 +142,25 @@ System SHALL filtrować listę parametrem `type` po usunięciu białych znaków 
 
 ### Requirement: Lista typów ze słownika z licznikami gier
 
-System SHALL budować listę wszystkich wartości słownika o `key = 'type'` posortowaną alfabetycznie według polskiej etykiety (bez rozróżniania wielkości liter) wraz z liczbą gier zawierających daną wartość w `types` i pokazywać ją w `<select name="type">` (opcja „Wszystkie typy” oraz format `Etykieta (liczba)`) i w pasku chipów `.type-chips` (chip „Wszystkie” oraz chipy typów).
+System SHALL budować listę wszystkich wartości słownika o `key = 'type'` posortowaną alfabetycznie według polskiej etykiety (bez rozróżniania wielkości liter) wraz z liczbą gier zawierających daną wartość w `types`; `Catalog.js` SHALL wyświetlać ją w `<select name="type">` (opcja „Wszystkie typy” oraz format `Etykieta (liczba)`) i w pasku chipów `.type-chips` (chip „Wszystkie” oraz chipy typów).
 
 #### Scenario: Liczniki na chipach odpowiadają danym z bazy
 
 - **WHEN** klient pobiera `/gry` przy domyślnych 12 grach z fixtures i 7 wartościach słownika `type`
-- **THEN** chip „Akcja” zawiera licznik `5`, chip „Roguelike” licznik `3`, a chip „Platformówka” licznik `1`, przy czym kolejność pozycji typów jest alfabetyczna według etykiet (pierwsza „Akcja”, druga „Metroidvania”, trzecia „Platformówka”).
+- **THEN** props `types` zawierają „Akcja” z licznikiem `5`, „Roguelike” z licznikiem `3` i „Platformówka” z licznikiem `1`, w kolejności alfabetycznej według etykiet.
 
 #### Scenario: Aktywny stan chipa i komunikat filtru
 
 - **WHEN** klient pobiera `/gry?type=roguelike`
-- **THEN** chip „Roguelike” ma klasę `chip-active`, a chip „Wszystkie” nie ma tej klasy
+- **THEN** komponent nadaje chipowi „Roguelike” klasę `chip-active`, a chipowi „Wszystkie” nie
 - **AND** w `.results-bar` widoczna jest etykieta aktywnego filtru „Typ: Roguelike”.
 
 #### Scenario: Select typów zawiera wszystkie wartości słownika
 
-- **WHEN** klient odczyta `<select name="type">` na stronie `/gry` po fixtures
-- **THEN** pierwsza opcja ma pustą wartość `value` i tekst „Wszystkie typy”, a pozostałe 7 opcji mają wartości ze słownika (`action`, `metroidvania` itd.) i teksty w formacie `Etykieta (liczba)`, np. `Akcja (5)`.
+- **WHEN** klient odczyta props `types` na stronie `/gry` po fixtures
+- **THEN** zawierają 7 wpisów ze słownika (`action`, `metroidvania` itd.) z etykietami i licznikami, a komponent dodaje pierwszą opcję „Wszystkie typy” z pustą wartością.
 
 #### Scenario: Chip typu aktywny dla jednego wybranego typu
 
 - **WHEN** klient pobiera `/gry?type=platformer`
-- **THEN** dokładnie jeden chip typu (chip „Platformówka”) ma klasę `chip-active` i ma atrybut `aria-current="true"` lub `aria-pressed="true"`, a `<select name="type">` ma zaznaczoną opcję `value="platformer"`.
+- **THEN** props `filters.type` ma wartość `platformer`, dokładnie jeden chip typu („Platformówka”) ma klasę `chip-active` i atrybut `aria-current="true"`, a `<select name="type">` ma zaznaczoną tę opcję.

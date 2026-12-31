@@ -20,15 +20,16 @@ context: |
     zaokrąglenia, kolory akcentów #FF0000, #FFCC00, #0070FF, #00A000, #9d50bb, białe karty, przyciski
     z efektem wciśnięcia, logo z mieczykiem SVG.
   - Backend: PHP 8.4, Symfony 8.2 (na sztywno wersja 8.2.*), Doctrine ORM, migracje Doctrine, Doctrine Fixtures.
-  - Frontend: React 19 przez symfony/ux-react (komponenty w assets/react/controllers/*.js jako czyste moduły
-    ES z React.createElement, bez składni JSX i bez kompilacji Node.js), Symfony UX Turbo (Turbo Frames, Turbo Drive,
-    Turbo.visit) oraz Stimulus, AssetMapper i Importmap (paczki ładowane lokalnie z assets/vendor/, nie z CDN).
+  - Frontend: cały interfejs w React 19 przez symfony/ux-react (komponenty w assets/react/controllers/*.js jako czyste
+    moduły ES z React.createElement, bez składni JSX i bez kompilacji Node.js), AssetMapper i Importmap (paczki ładowane
+    lokalnie z assets/vendor/, nie z CDN). Stimulus służy tylko do montowania React; bez Turbo.
     Bez Node.js, bez npm/package.json/webpack/Vite.
-  - Formularze dodawania, edycji i usuwania gier działają w całości w React (fetch z FormData do endpointów JSON
-    wywołujących szyny CQRS, walidacja i błędy pól w JSON 422, CSRF, nawigacja po sukcesie przez Turbo.visit).
+  - Formularze dodawania, edycji i usuwania gier działają w React (fetch z FormData do endpointów JSON
+    wywołujących szyny CQRS, walidacja i błędy pól w JSON 422, CSRF, nawigacja po sukcesie przez window.location).
   - Architektura warstwowa w src/: Domain (encje, interfejsy repozytoriów, wyjątki domenowe), Application (komendy,
     zapytania, handlery, DTO odczytowe, porty), Infrastructure (repozytoria Doctrine, storage plików, klient Discord,
-    szyny, voterzy, fixtures), Presentation (kontrolery HTTP frontu i paneli, komendy CLI, szablony Twig).
+    szyny, voterzy, fixtures), Presentation (kontrolery HTTP frontu i paneli, komendy CLI, szablony Twig
+    osadzające React).
     Zależności skierowane do wewnątrz; Domain nie zależy od Application/Infrastructure/Presentation, a Application
     nie zależy od Infrastructure/Presentation ani od HttpFoundation.
   - CQRS na Symfony Messenger: szyna command.bus (middleware validation i doctrine_transaction) dla zmian stanu oraz
@@ -44,7 +45,7 @@ context: |
     (`cookieConsent`: `all` lub `rejected`) i Google Analytics ładowanym tylko po zgodzie `all` i przy poprawnym ID
     GA z konfiguracji (nigdy G-XXXXXXXXXX).
   - Baza danych: PostgreSQL 16 (baza dev `game_catalog`, baza testowa `game_catalog_test` przez dbname_suffix `_test`).
-  - Uruchamianie lokalne: wyłącznie Docker Compose (`compose.yaml` z usługami `php`, `nginx`, `database`),
+  - Uruchamianie lokalne: wyłącznie Docker Compose (`compose.yaml` z usługami `php`, `nginx`, `database`, `mailpit`),
     dodatkowo wygodne komendy w `Makefile` (`make up`, `make test`, `make fixtures` itd.).
     Wszystkie komendy PHP, Composer i bin/console uruchamiaj w kontenerze `php` (na hoście może być inna wersja PHP).
   - Instalacja od zera: samodzielny skrypt `install.sh` tworzy cały aktualny projekt z pustego katalogu.

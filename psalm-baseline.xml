@@ -95,7 +95,6 @@
       <code><![CDATA[$this->client->getResponse()->getContent()]]></code>
     </PossiblyFalseArgument>
     <PossiblyNullArgument>
-      <code><![CDATA[$crawler->filter($selector)->attr('data-symfony--ux-react--react-props-value')]]></code>
       <code><![CDATA[static::getContainer()->get(UserRepositoryInterface::class)->findOneByEmail($name.'@poziomjeden.pl')]]></code>
     </PossiblyNullArgument>
     <PossiblyNullReference>

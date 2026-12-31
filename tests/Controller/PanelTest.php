@@ -7,6 +7,7 @@ namespace App\Tests\Controller;
 use App\Auth\Domain\Repository\UserRepositoryInterface;
 use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
 use App\Tests\Support\DatabaseTransaction;
+use App\Tests\Support\ReactPropsTrait;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -14,6 +15,7 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 final class PanelTest extends WebTestCase
 {
     use DatabaseTransaction;
+    use ReactPropsTrait;
 
     private KernelBrowser $client;
 
@@ -42,21 +44,27 @@ final class PanelTest extends WebTestCase
     {
         $this->logIn('dev');
         $crawler = $this->client->request('GET', '/panel');
+        self::assertSame('Panel', $this->reactComponent($crawler));
         $imports = json_decode($crawler->filter('script[type="importmap"]')->text(null, false), true)['imports'];
 
         foreach (['react', 'react-dom/client', '@symfony/ux-react'] as $name) {
             self::assertStringStartsWith('/assets/', $imports[$name]);
         }
+        self::assertArrayNotHasKey('@hotwired/turbo', $imports);
     }
 
     public function testPanelShowsOnlyOwnGames(): void
     {
         $this->logIn('dev');
-        $props = $this->props('/panel', '.react-games-manager');
+        $props = $this->props('/panel');
 
+        self::assertSame('Panel', $this->reactComponent($this->client->getCrawler()));
         self::assertEqualsCanonicalizing(['Celeste', 'Cuphead', 'Dead Cells', 'Stardew Valley'], array_column($props['games'], 'title'));
-        self::assertSelectorExists('.logout-form');
-        self::assertSelectorNotExists('a[href="/admin"]');
+        self::assertNotEmpty($props['logoutToken']);
+        self::assertSame('/panel', $props['panelUrl']);
+        self::assertNull($props['loginUrl']);
+        self::assertNull($props['adminUrl']);
+        self::assertFalse($props['isAdmin']);
 
         $this->client->request('GET', '/admin');
         self::assertResponseStatusCodeSame(403);
@@ -67,7 +75,11 @@ final class PanelTest extends WebTestCase
     public function testCreateUpdateDelete(): void
     {
         $this->logIn('dev');
-        $token = $this->props('/panel/gry/nowa', '.react-game-form')['csrfToken'];
+        $props = $this->props('/panel/gry/nowa');
+        self::assertSame('GameForm', $this->reactComponent($this->client->getCrawler()));
+        self::assertSame('Nowa gra', $props['heading']);
+        self::assertSame('/panel', $props['backUrl']);
+        $token = $props['csrfToken'];
 
         $this->client->request('POST', '/panel/api/gry', $this->fields());
         self::assertResponseStatusCodeSame(403);
@@ -110,7 +122,7 @@ final class PanelTest extends WebTestCase
     public function testInvalidCover(): void
     {
         $this->logIn('dev');
-        $token = $this->props('/panel/gry/nowa', '.react-game-form')['csrfToken'];
+        $token = $this->props('/panel/gry/nowa')['csrfToken'];
         file_put_contents($text = tempnam(sys_get_temp_dir(), 'cover'), 'text');
 
         $this->client->request('POST', '/panel/api/gry', ['_csrf_token' => $token] + $this->fields(), ['coverImage' => new UploadedFile($text, 'cover.txt', 'text/plain', null, true)]);
@@ -122,15 +134,17 @@ final class PanelTest extends WebTestCase
     public function testForeignGameAndAdmin(): void
     {
         $this->logIn('dev');
-        $token = $this->props('/panel/gry/nowa', '.react-game-form')['csrfToken'];
+        $token = $this->props('/panel/gry/nowa')['csrfToken'];
         $this->client->request('POST', '/panel/api/gry/'.$this->gameId('hollow-knight').'/usun', ['_csrf_token' => $token]);
         self::assertResponseStatusCodeSame(403);
         self::assertResponseHeaderSame('Content-Type', 'application/json');
 
         $this->logIn('admin');
-        $props = $this->props('/admin', '.react-games-manager');
+        $props = $this->props('/admin');
+        self::assertSame('Admin', $this->reactComponent($this->client->getCrawler()));
         self::assertCount(12, $props['games']);
         self::assertTrue($props['isAdmin']);
+        self::assertNotEmpty($props['entries']);
         $this->client->request('POST', '/panel/api/gry/'.$this->gameId('celeste'), ['_csrf_token' => $props['csrfToken'], 'slug' => 'celeste'] + $this->fields());
         self::assertResponseStatusCodeSame(200);
     }
@@ -138,26 +152,83 @@ final class PanelTest extends WebTestCase
     public function testDictionary(): void
     {
         $this->logIn('admin');
-        $this->client->request('GET', '/admin');
-        $this->client->submitForm('Dodaj typ', ['value' => 'survival']);
-        $this->client->followRedirect();
-        self::assertSelectorTextContains('.dictionary-list', 'Survival');
+        $props = $this->props('/admin');
+        $token = $props['dictionaryCsrfToken'];
 
-        $this->client->submitForm('Dodaj typ', ['value' => 'action']);
+        $this->client->request('POST', $props['dictionaryAddUrl'], ['value' => 'survival', '_csrf_token' => $token]);
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-error', 'już istnieje');
+        $props = $this->reactProps($this->client->getCrawler());
+        self::assertContains('Survival', array_column($props['entries'], 'label'));
+        self::assertContains('Dodano wartość do słownika.', $props['flashes']['success'] ?? []);
 
-        $delete = fn (string $value) => $this->client->submit($this->client->getCrawler()->filterXPath('//li[contains(., "('.$value.')")]//form')->form());
-        $delete('roguelike');
+        $this->client->request('POST', $props['dictionaryAddUrl'], ['value' => 'action', '_csrf_token' => $token]);
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-error', 'używana w grach');
+        $props = $this->reactProps($this->client->getCrawler());
+        self::assertNotEmpty($props['flashes']['error'] ?? []);
+        self::assertStringContainsString('już istnieje', implode(' ', $props['flashes']['error']));
 
-        $delete('survival');
+        $deleteUrl = $this->dictionaryDeleteUrl($props, 'roguelike');
+        $this->client->request('POST', $deleteUrl, ['_csrf_token' => $token]);
         $this->client->followRedirect();
-        self::assertSelectorTextNotContains('.dictionary-list', 'Survival');
+        $props = $this->reactProps($this->client->getCrawler());
+        self::assertStringContainsString('używana w grach', implode(' ', $props['flashes']['error'] ?? []));
+
+        $deleteUrl = $this->dictionaryDeleteUrl($props, 'survival');
+        $this->client->request('POST', $deleteUrl, ['_csrf_token' => $token]);
+        $this->client->followRedirect();
+        $props = $this->reactProps($this->client->getCrawler());
+        self::assertNotContains('Survival', array_column($props['entries'], 'label'));
 
         $this->client->request('POST', '/admin/slownik', ['value' => 'survival', '_csrf_token' => 'wrong']);
         self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testPanelAndAdminProps(): void
+    {
+        $this->logIn('dev');
+        $props = $this->props('/panel');
+        self::assertSame('Panel twórcy — Poziom Jeden', $props['title']);
+        self::assertSame('dev@poziomjeden.pl', $props['username']);
+        self::assertSame('/logout', $props['logoutUrl']);
+        self::assertSame('/panel/gry/nowa', $props['newUrl']);
+        self::assertSame('/panel/api/gry', $props['listUrl']);
+
+        $id = $this->gameId('celeste');
+        $celeste = array_column($props['games'], null, 'slug')['celeste'];
+        self::assertStringStartsWith('/assets/images/covers/celeste-', $celeste['coverUrl']);
+        self::assertSame('/gry/celeste', $celeste['viewUrl']);
+        self::assertSame('/panel/gry/'.$id.'/edycja', $celeste['editUrl']);
+        self::assertSame('/panel/api/gry/'.$id.'/usun', $celeste['deleteUrl']);
+
+        $form = $this->props('/panel/gry/'.$id.'/edycja');
+        self::assertSame('Edycja: Celeste — Poziom Jeden', $form['title']);
+        self::assertSame('Edycja: Celeste', $form['heading']);
+        self::assertSame('/panel', $form['backUrl']);
+        self::assertSame('/panel/api/gry/'.$id, $form['submitUrl']);
+        self::assertSame('celeste', $form['game']['slug']);
+
+        $form = $this->props('/panel/gry/nowa');
+        self::assertNull($form['game']);
+        self::assertSame('/panel/api/gry', $form['submitUrl']);
+        self::assertSame('Nowa gra — Poziom Jeden', $form['title']);
+
+        $this->logIn('admin');
+        $props = $this->props('/admin');
+        self::assertSame('Panel administratora — Poziom Jeden', $props['title']);
+        self::assertSame('/admin', $props['adminUrl']);
+        self::assertSame('/admin/slownik', $props['dictionaryAddUrl']);
+        $action = array_column($props['entries'], null, 'value')['action'];
+        self::assertSame('type', $action['key']);
+        self::assertSame('Akcja', $action['label']);
+        self::assertSame('/admin/slownik/'.$action['id'].'/usun', $action['deleteUrl']);
+    }
+
+    private function dictionaryDeleteUrl(array $props, string $value): string
+    {
+        $entries = array_values(array_filter($props['entries'], static fn (array $entry): bool => $entry['value'] === $value));
+        self::assertCount(1, $entries);
+
+        return $entries[0]['deleteUrl'];
     }
 
     private function logIn(string $name): void
@@ -170,19 +241,28 @@ final class PanelTest extends WebTestCase
         return static::getContainer()->get(GameRepositoryInterface::class)->findBySlug($slug)->getId()->toRfc4122();
     }
 
-    private function props(string $url, string $selector): array
+    /**
+     * @return array<string, mixed>
+     */
+    private function props(string $url): array
     {
-        $crawler = $this->client->request('GET', $url);
+        $this->client->request('GET', $url);
         self::assertResponseIsSuccessful();
 
-        return json_decode($crawler->filter($selector)->attr('data-symfony--ux-react--react-props-value'), true, flags: \JSON_THROW_ON_ERROR);
+        return $this->reactProps($this->client->getCrawler());
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function json(): array
     {
         return json_decode($this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function fields(): array
     {
         return ['title' => 'New game', 'slug' => 'new-game', 'tagline' => 'Tagline', 'description' => 'Description', 'developer' => 'Developer', 'types' => ['action'], 'releaseDate' => '2026-01-02'];

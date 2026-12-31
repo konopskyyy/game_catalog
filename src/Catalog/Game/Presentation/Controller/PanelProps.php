@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Game\Presentation\Controller;
 
+use App\Catalog\Dictionary\Application\ListDictionaryEntries\DictionaryEntryDto;
 use App\Catalog\Dictionary\Application\ListDictionaryEntries\ListDictionaryEntriesQuery;
 use App\Catalog\Game\Application\Common\GameDto;
 use App\Shared\Application\Port\QueryBusInterface;
@@ -56,6 +57,26 @@ final class PanelProps
             'viewUrl' => $this->urls->generate('game_show', ['slug' => $game->slug]),
             'editUrl' => $this->urls->generate('panel_game_edit', ['id' => $game->id]),
             'deleteUrl' => $this->urls->generate('api_game_delete', ['id' => $game->id]),
+        ];
+    }
+
+    /**
+     * @param list<DictionaryEntryDto> $entries
+     *
+     * @return array<string, mixed>
+     */
+    public function dictionary(array $entries): array
+    {
+        return [
+            'entries' => array_map(fn ($entry): array => [
+                'id' => $entry->id->toRfc4122(),
+                'key' => $entry->key,
+                'value' => $entry->value,
+                'label' => $entry->label,
+                'deleteUrl' => $this->urls->generate('admin_dictionary_delete', ['id' => $entry->id]),
+            ], $entries),
+            'dictionaryAddUrl' => $this->urls->generate('admin_dictionary_add'),
+            'dictionaryCsrfToken' => $this->tokens->getToken('dictionary')->getValue(),
         ];
     }
 

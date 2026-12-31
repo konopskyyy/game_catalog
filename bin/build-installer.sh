@@ -86,6 +86,7 @@ GROUP_ID="$(id -g)"
 export USER_ID GROUP_ID
 export HTTP_PORT="${HTTP_PORT:-$(find_free_port 8080)}"
 export DB_PORT="${DB_PORT:-$(find_free_port 5433)}"
+export MAILPIT_PORT="${MAILPIT_PORT:-$(find_free_port 8026)}"
 
 info "Tworzenie plików projektu..."
 END_OF_HEADER
@@ -105,6 +106,7 @@ new_secret() { python3 -c 'import secrets; print(secrets.token_hex(16))'; }
 
 set_env .env HTTP_PORT "$HTTP_PORT"
 set_env .env DB_PORT "$DB_PORT"
+set_env .env MAILPIT_PORT "$MAILPIT_PORT"
 set_env .env USER_ID "$USER_ID"
 set_env .env GROUP_ID "$GROUP_ID"
 sed -i "s|@127.0.0.1:[0-9]*/|@127.0.0.1:${DB_PORT}/|" .env

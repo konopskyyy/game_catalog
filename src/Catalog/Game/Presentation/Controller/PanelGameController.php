@@ -13,6 +13,7 @@ use App\Catalog\Game\Application\ListPanelGames\ListPanelGamesQuery;
 use App\Catalog\Game\Application\UpdateGame\UpdateGameCommand;
 use App\Shared\Application\Port\CommandBusInterface;
 use App\Shared\Application\Port\QueryBusInterface;
+use App\Shared\Presentation\LayoutProps;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -27,21 +28,32 @@ final class PanelGameController extends AbstractController
         private readonly CommandBusInterface $commands,
         private readonly QueryBusInterface $queries,
         private readonly PanelProps $props,
+        private readonly LayoutProps $layout,
     ) {
     }
 
     #[Route('/panel', name: 'panel_index', methods: ['GET'])]
     public function index(): Response
     {
-        return $this->render('panel/index.html.twig', [
-            'props' => $this->props->manager($this->queries->ask(new ListPanelGamesQuery($this->user()->getId())), $this->isGranted('ROLE_ADMIN')),
+        return $this->render('app.html.twig', [
+            'component' => 'Panel',
+            'props' => $this->layout->build('Panel twórcy — Poziom Jeden') + $this->props->manager(
+                $this->queries->ask(new ListPanelGamesQuery($this->user()->getId())),
+                $this->isGranted('ROLE_ADMIN'),
+            ),
         ]);
     }
 
     #[Route('/panel/gry/nowa', name: 'panel_game_new', methods: ['GET'])]
     public function new(): Response
     {
-        return $this->render('panel/form.html.twig', ['title' => 'Nowa gra', 'props' => $this->props->form()]);
+        return $this->render('app.html.twig', [
+            'component' => 'GameForm',
+            'props' => $this->layout->build('Nowa gra — Poziom Jeden') + $this->props->form() + [
+                'heading' => 'Nowa gra',
+                'backUrl' => $this->generateUrl('panel_index'),
+            ],
+        ]);
     }
 
     #[Route('/panel/gry/{id}/edycja', name: 'panel_game_edit', requirements: ['id' => Requirement::UUID], methods: ['GET'])]
@@ -49,7 +61,13 @@ final class PanelGameController extends AbstractController
     {
         $game = $this->find($id, 'edit');
 
-        return $this->render('panel/form.html.twig', ['title' => 'Edycja: '.$game->title, 'props' => $this->props->form($game)]);
+        return $this->render('app.html.twig', [
+            'component' => 'GameForm',
+            'props' => $this->layout->build('Edycja: '.$game->title.' — Poziom Jeden') + $this->props->form($game) + [
+                'heading' => 'Edycja: '.$game->title,
+                'backUrl' => $this->generateUrl('panel_index'),
+            ],
+        ]);
     }
 
     #[Route('/panel/api/gry', name: 'api_game_list', methods: ['GET'])]

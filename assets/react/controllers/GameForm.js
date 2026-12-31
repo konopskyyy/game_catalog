@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import * as Turbo from '@hotwired/turbo';
+import Layout from './Layout.js';
 
 const h = React.createElement;
 
@@ -10,7 +10,7 @@ const TEXT_FIELDS = [
     { name: 'developer', label: 'Twórca', maxLength: 150 },
 ];
 
-export default function GameForm({ game, types, csrfToken, submitUrl }) {
+export default function GameForm({ game, types, csrfToken, submitUrl, heading, backUrl, ...ui }) {
     const [values, setValues] = useState({
         title: game?.title ?? '',
         slug: game?.slug ?? '',
@@ -52,7 +52,7 @@ export default function GameForm({ game, types, csrfToken, submitUrl }) {
             const response = await fetch(submitUrl, { method: 'POST', body: data, headers: { Accept: 'application/json' } });
             const result = await response.json();
             if (response.ok) {
-                Turbo.visit(result.redirect);
+                window.location.assign(result.redirect);
                 return;
             }
             setErrors(result.errors ?? {});
@@ -79,31 +79,41 @@ export default function GameForm({ game, types, csrfToken, submitUrl }) {
     });
     const toggle = (value) => setSelected(selected.includes(value) ? selected.filter((type) => type !== value) : [...selected, value]);
 
-    return h('form', { className: 'game-form', onSubmit: submit, noValidate: true },
-        message && h('p', { className: 'form-error', role: 'alert' }, message),
-        TEXT_FIELDS.map(({ name, label, maxLength }) => field(name, label, (props) => h('input', { ...props, ...bind(name), type: 'text', maxLength }))),
-        field('description', 'Opis (akapity oddziel pustą linią)', (props) => h('textarea', { ...props, ...bind('description'), rows: 8 })),
-        h('fieldset', { className: 'field', 'aria-invalid': errors.types ? 'true' : undefined },
-            h('legend', null, 'Typy'),
-            h('div', { className: 'type-options' }, types.map((type) => h('label', { key: type.value },
-                h('input', { type: 'checkbox', name: 'types[]', value: type.value, checked: selected.includes(type.value), onChange: () => toggle(type.value) }),
-                ` ${type.label}`,
-            ))),
-            errors.types && h('p', { className: 'form-error' }, errors.types.join(' ')),
+    return h(Layout, ui,
+        h('section', { className: 'page-banner' },
+            h('span', { className: 'page-banner-label pixel-font' }, 'Strefa twórcy'),
+            h('h1', { className: 'pixel-font' }, heading),
+            h('p', { className: 'banner-desc' }, 'Uzupełnij dane gry i dodaj ją do katalogu Poziom Jeden.'),
         ),
-        field('tags', 'Tagi (po przecinku)', (props) => h('input', { ...props, ...bind('tags'), type: 'text' })),
-        field('releaseDate', 'Data premiery', (props) => h('input', { ...props, ...bind('releaseDate'), type: 'date' })),
-        field('storeUrl', 'Adres sklepu (opcjonalnie)', (props) => h('input', { ...props, ...bind('storeUrl'), type: 'url', maxLength: 255 })),
-        field('coverImage', 'Okładka (PNG, JPEG, WebP lub SVG, do 2 MB)', (props) => h('input', {
-            ...props,
-            type: 'file',
-            accept: 'image/png,image/jpeg,image/webp,image/svg+xml',
-            onChange: (event) => setCover(event.target.files[0] ?? null),
-        })),
-        h('label', null,
-            h('input', { type: 'checkbox', name: 'featured', checked: featured, onChange: (event) => setFeatured(event.target.checked) }),
-            ' Polecana przez redakcję',
+        h('section', { className: 'arcade-panel form-panel' },
+            backUrl && h('a', { href: backUrl, className: 'btn-arcade btn-dark btn-small back-link' }, '← Wróć do panelu'),
+            h('form', { className: 'game-form', onSubmit: submit, noValidate: true },
+                message && h('p', { className: 'flash flash-error', role: 'alert' }, message),
+                TEXT_FIELDS.map(({ name, label, maxLength }) => field(name, label, (props) => h('input', { ...props, ...bind(name), type: 'text', maxLength }))),
+                field('description', 'Opis (akapity oddziel pustą linią)', (props) => h('textarea', { ...props, ...bind('description'), rows: 8 })),
+                h('fieldset', { className: 'field', 'aria-invalid': errors.types ? 'true' : undefined },
+                    h('legend', null, 'Typy'),
+                    h('div', { className: 'type-options' }, types.map((type) => h('label', { key: type.value },
+                        h('input', { type: 'checkbox', name: 'types[]', value: type.value, checked: selected.includes(type.value), onChange: () => toggle(type.value) }),
+                        ` ${type.label}`,
+                    ))),
+                    errors.types && h('p', { className: 'form-error' }, errors.types.join(' ')),
+                ),
+                field('tags', 'Tagi (po przecinku)', (props) => h('input', { ...props, ...bind('tags'), type: 'text' })),
+                field('releaseDate', 'Data premiery', (props) => h('input', { ...props, ...bind('releaseDate'), type: 'date' })),
+                field('storeUrl', 'Adres sklepu (opcjonalnie)', (props) => h('input', { ...props, ...bind('storeUrl'), type: 'url', maxLength: 255 })),
+                field('coverImage', 'Okładka (PNG, JPEG, WebP lub SVG, do 2 MB)', (props) => h('input', {
+                    ...props,
+                    type: 'file',
+                    accept: 'image/png,image/jpeg,image/webp,image/svg+xml',
+                    onChange: (event) => setCover(event.target.files[0] ?? null),
+                })),
+                h('label', { className: 'checkbox-label' },
+                    h('input', { type: 'checkbox', name: 'featured', checked: featured, onChange: (event) => setFeatured(event.target.checked) }),
+                    ' Polecana przez redakcję',
+                ),
+                h('button', { type: 'submit', className: 'btn-arcade btn-green', disabled: sending }, sending ? 'Zapisywanie…' : 'Zapisz grę'),
+            ),
         ),
-        h('button', { type: 'submit', className: 'btn btn-primary', disabled: sending }, sending ? 'Zapisywanie…' : 'Zapisz grę'),
     );
 }

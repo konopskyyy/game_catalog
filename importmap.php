@@ -25,7 +25,6 @@
  */
 return [
     '@hotwired/stimulus' => ['version' => '3.2.2'],
-    '@hotwired/turbo' => ['version' => '8.0.23'],
     '@symfony/stimulus-bundle' => ['path' => './vendor/symfony/stimulus-bundle/assets/dist/loader.js'],
     '@symfony/ux-react' => ['path' => './vendor/symfony/ux-react/assets/dist/loader.js'],
     'app' => ['path' => './assets/app.js', 'entrypoint' => true],

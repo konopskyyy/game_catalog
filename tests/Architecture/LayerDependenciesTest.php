@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 
 final class LayerDependenciesTest extends TestCase
 {
-    private const MODULES = ['Auth', 'Catalog/Dictionary', 'Catalog/Game', 'Shared'];
+    private const MODULES = ['Auth', 'Catalog/Dictionary', 'Catalog/Game', 'Newsletter', 'Shared'];
     private const HTTP = ['Symfony\Component\HttpFoundation', 'Symfony\Component\HttpKernel'];
     private const FORBIDDEN_LAYERS = [
         'Domain' => ['Application', 'Infrastructure', 'Presentation'],
@@ -53,17 +53,18 @@ final class LayerDependenciesTest extends TestCase
     {
         yield 'Auth' => ['Auth', ['App\Catalog']];
         yield 'Dictionary' => ['Catalog/Dictionary', ['App\Catalog\Game', 'App\Auth']];
-        yield 'Shared' => ['Shared', ['App\Auth', 'App\Catalog']];
+        yield 'Newsletter' => ['Newsletter', ['App\Auth', 'App\Catalog']];
+        yield 'Shared' => ['Shared', ['App\Auth', 'App\Catalog', 'App\Newsletter']];
     }
 
     public function testSourcesAreSplitIntoModules(): void
     {
         $source = \dirname(__DIR__, 2).'/src/';
-        $directories = [...glob($source.'{Auth,Shared}', \GLOB_ONLYDIR | \GLOB_BRACE) ?: [], ...glob($source.'Catalog/*', \GLOB_ONLYDIR) ?: []];
+        $directories = [...glob($source.'{Auth,Newsletter,Shared}', \GLOB_ONLYDIR | \GLOB_BRACE) ?: [], ...glob($source.'Catalog/*', \GLOB_ONLYDIR) ?: []];
         $modules = array_map(static fn (string $path): string => substr($path, \strlen($source)), $directories);
 
         self::assertEqualsCanonicalizing(self::MODULES, $modules);
-        self::assertCount(3, glob($source.'*', \GLOB_ONLYDIR) ?: []);
+        self::assertCount(4, glob($source.'*', \GLOB_ONLYDIR) ?: []);
     }
 
     /**

@@ -46,6 +46,7 @@ GROUP_ID="$(id -g)"
 export USER_ID GROUP_ID
 export HTTP_PORT="${HTTP_PORT:-$(find_free_port 8080)}"
 export DB_PORT="${DB_PORT:-$(find_free_port 5433)}"
+export MAILPIT_PORT="${MAILPIT_PORT:-$(find_free_port 8026)}"
 
 info "Tworzenie plików projektu..."
 mkdir -p "$(dirname '.agents/skills/.openspec-target')"
@@ -1416,7 +1417,7 @@ APP_SHARE_DIR=var/share
 ###> symfony/routing ###
 # Configure how to generate URLs in non-HTTP contexts, such as CLI commands.
 # See https://symfony.com/doc/current/routing.html#generating-urls-in-commands
-DEFAULT_URI=http://localhost
+DEFAULT_URI=http://localhost:8080
 ###< symfony/routing ###
 
 ###> doctrine/doctrine-bundle ###
@@ -1443,6 +1444,7 @@ MAILER_DSN=null://null
 # Porty i UID lokalnego Docker Compose (czytane przez docker compose)
 HTTP_PORT=8080
 DB_PORT=5433
+MAILPIT_PORT=8026
 USER_ID=1000
 GROUP_ID=1000
 __KONIEC_PLIKU__
@@ -1750,17 +1752,18 @@ Projekt prowadzi specyfikację zachowania w **OpenSpec** (schemat `spec-driven`)
 - `openspec/specs/katalog-gier/spec.md` — strona `/gry`, karty gier, nagłówek, podsumowanie liczby wyników, pusty stan.
 - `openspec/specs/filtrowanie-i-sortowanie/spec.md` — `q`, `type`, whitelist sortowań, paginacja (9/stronę), chipy i czyszczenie filtrów.
 - `openspec/specs/szczegoly-gry/spec.md` — `/gry/{slug}`, metadane, opis, link sklepu, podobne gry, błąd 404.
-- `openspec/specs/turbo-stimulus-i-assety/spec.md` — `<turbo-frame id="games">`, Stimulus `filter-form` (debounce, fokus), Importmap/AssetMapper bez Node.js, ciemny CSS.
+- `openspec/specs/turbo-stimulus-i-assety/spec.md` — cały interfejs w React, debounce i fokus wyszukiwarki, Importmap/AssetMapper bez Node.js, stylówka Poziom Jeden.
 - `openspec/specs/model-i-dane-gier/spec.md` — encja `Game` (`types`, `owner`) i tabela `games`, walidacje, migracje, baza testowa `_test`, 12 gier z fixtures, okładki SVG, testy WebTestCase.
 - `openspec/specs/architektura-cqrs/spec.md` — moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth`, `src/Shared` i ich warstwy, szyny `command.bus` i `query.bus`, komendy CLI.
 - `openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md` — encja `User`, `/login`, `/logout`, role i uprawnienia do gier.
 - `openspec/specs/slownik-i-typy-gier/spec.md` — `DictionaryEntry`, `Game.types`, polskie etykiety typów.
+- `openspec/specs/newsletter/spec.md` — zapis z potwierdzeniem mailowym, wypis, Symfony Mailer i Mailpit.
 - `openspec/specs/panel-admina-i-formularze-react/spec.md` — `/panel`, `/admin`, komponenty React bez JSX, API JSON, upload okładek.
 - `openspec/specs/srodowisko-docker-i-instalator/spec.md` — Docker Compose, Makefile, `install.sh`, brak deployu i Node.js, sama specyfikacja OpenSpec po polsku.
 
 ### Architektura
 
-- Kod dzieli się na moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth` (użytkownicy, logowanie) i `src/Shared` (szyny CQRS). `Game` może zależeć od `Dictionary` i `Auth`, ale nie odwrotnie.
+- Kod dzieli się na moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth` (użytkownicy, logowanie), `src/Newsletter` i `src/Shared` (szyny CQRS). `Game` może zależeć od `Dictionary` i `Auth`, ale nie odwrotnie.
 - W `Application` każda komenda i każde zapytanie ma własny katalog z handlerem i DTO. Klasy wspólne dla kilku leżą w `Application/Common`.
 - W każdym module zależności są skierowane do wewnątrz: `Domain` ← `Application` ← `Infrastructure` i `Presentation`.
 - Identyfikatory encji to zawsze UUID (v7, nadawany w konstruktorze), nigdy `int`. Porównuj je przez `equals()`.
@@ -1895,16 +1898,16 @@ mkdir -p "$(dirname 'README.md')"
 cat > 'README.md' <<'__KONIEC_PLIKU__'
 # Poziom Jeden: katalog gier twórców
 
-Szkielet aplikacji webowej w **Symfony 8.2**, **PHP 8.4** i **Symfony UX** (Turbo Frames, Stimulus, React), oparty o **AssetMapper + Importmap**. Nie wymaga Node.js ani bundlera.
+Szkielet aplikacji webowej w **Symfony 8.2**, **PHP 8.4** i **Symfony UX** (React), oparty o **AssetMapper + Importmap**. Nie wymaga Node.js ani bundlera.
 
 ## Stack
 
-- **Symfony 8.2** z Twigiem, Doctrine ORM, migracjami i walidatorem
-- **Symfony UX Turbo** (`symfony/ux-turbo`): nawigacja Turbo Drive oraz katalog w `<turbo-frame id="games">`
-- **Stimulus** (`symfony/stimulus-bundle`): kontroler `filter_form_controller.js` (debounce wyszukiwania, automatyczne wysyłanie formularza przy zmianie filtrów, przywracanie fokusu)
+- **Symfony 8.2** z Twigiem (tylko szablony osadzające React), Doctrine ORM, migracjami i walidatorem
 - **AssetMapper + Importmap**: CSS, JavaScript i okładki SVG serwowane lokalnie bez CDN
-- **React 19** (`symfony/ux-react`): formularze paneli jako moduły ES z `React.createElement`, bez JSX
+- **React 19** (`symfony/ux-react`): cały interfejs jako moduły ES z `React.createElement`, bez JSX; `symfony/stimulus-bundle` montuje komponenty
+- **Stylówka Poziom Jeden**: czysty CSS i lokalne fonty w `assets/`
 - **Symfony Messenger**: szyny CQRS `command.bus` i `query.bus`
+- **Newsletter**: zapis z potwierdzeniem mailowym i wypis (Symfony Mailer, lokalnie Mailpit pod http://localhost:8026)
 - **PostgreSQL 16** w kontenerze Docker (lokalnie dostępny na `127.0.0.1:5433`)
 - **PHPUnit** i **Docker Compose + Makefile**
 
@@ -1982,6 +1985,8 @@ Konta służą tylko do pracy lokalnej i testów.
 | `/panel` | Gry zalogowanego twórcy: dodawanie, edycja, usuwanie |
 | `/admin` | Wszystkie gry i słownik typów (`ROLE_ADMIN`) |
 | `/panel/api/gry` | JSON dla komponentów React |
+| `/newsletter`, `/newsletter/wypisz` | JSON: zapis i prośba o wypis (limit 5 prób na 15 minut) |
+| `/newsletter/potwierdz/{token}`, `/newsletter/wypisz/{token}` | Strony z odnośników w mailach |
 
 Komendy konsoli (`make console c="..."`): `app:games:list`, `app:games:create`, `app:games:update`, `app:games:delete`, `app:dictionary:list`.
 
@@ -1992,9 +1997,10 @@ Komendy konsoli (`make console c="..."`): `app:games:list`, `app:games:create`, 
 | `src/Catalog/Game` | Gry: encja, komendy, zapytania, repozytorium, okładki, kontrolery, komendy CLI |
 | `src/Catalog/Dictionary` | Słownik typów: encja, komendy, walidator, etykiety, kontroler, komenda CLI |
 | `src/Auth` | Użytkownicy i logowanie: encja `User`, repozytorium, `/login`, konta z fixtures |
+| `src/Newsletter` | Zapisy na newsletter: encja `Subscriber`, komendy, maile |
 | `src/Shared` | Szyny `command.bus` i `query.bus` |
 
-W `Game`, `Dictionary` i `Auth` kod dzieli się na warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. W `Application` każda komenda i każde zapytanie ma własny katalog z handlerem. `Game` może zależeć od `Dictionary` i `Auth`, ale nie odwrotnie.
+W `Game`, `Dictionary`, `Auth` i `Newsletter` kod dzieli się na warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. W `Application` każda komenda i każde zapytanie ma własny katalog z handlerem. `Game` może zależeć od `Dictionary` i `Auth`, ale nie odwrotnie.
 
 Zależności są skierowane do wewnątrz. Pilnuje tego `tests/Architecture/LayerDependenciesTest.php`.
 
@@ -2004,12 +2010,11 @@ Gra ma listę typów (`Game.types`) z wartościami ze słownika i jednego właś
 
 `install.sh` zawiera kopię plików projektu. Po zmianie w repozytorium wygeneruj go ponownie: `bin/build-installer.sh`.
 
-## Jak działa filtrowanie z Turbo Frames
+## Jak działa interfejs
 
-1. Formularz filtrów, chipy typów, lista wyników i stronicowanie znajdują się wewnątrz jednego `<turbo-frame id="games">`, więc każda zmiana aktualizuje także stan kontrolek formularza.
-2. Atrybut `data-turbo-action="advance"` aktualizuje adres w pasku przeglądarki (`?q=...&type=...`), dzięki czemu przyciski Wstecz/Dalej działają zgodnie z oczekiwaniami.
-3. Linki do szczegółów gry mają `data-turbo-frame="_top"`, więc otwierają pełną stronę szczegółów poza ramką `games`.
-4. Bez JavaScriptu aplikacja nadal działa: formularz GET i klasyczne linki zwracają filtrowane strony HTML.
+1. Każda strona to szablon `templates/app.html.twig`, który montuje jeden komponent React z `assets/react/controllers/` i przekazuje mu dane oraz gotowe adresy.
+2. Filtry katalogu to formularz GET, a chipy i paginacja to zwykłe odnośniki, więc adres w przeglądarce opisuje widok.
+3. Nie ma renderowania po stronie serwera: bez JavaScriptu strona pokazuje tylko komunikat z `<noscript>`.
 
 ## OpenSpec — specyfikacja całości systemu (po polsku)
 
@@ -2017,10 +2022,11 @@ W katalogu `openspec/` znajduje się pełna specyfikacja zachowania tego szkiele
 
 | Plik specyfikacji | Zakres |
 | --- | --- |
+| `openspec/specs/newsletter/spec.md` | Zapis, potwierdzenie, wypis, ochrona przed nadużyciami |
 | `openspec/specs/katalog-gier/spec.md` | Widok `/gry`, przekierowanie `/`, karty gier, nawigacja, odmiana liczby wyników, stan pusty |
 | `openspec/specs/filtrowanie-i-sortowanie/spec.md` | Wyszukiwanie `q`, filtr `type`, whitelist `sort` (4 opcje), paginacja po 9, chipy, czyszczenie |
 | `openspec/specs/szczegoly-gry/spec.md` | Widok `/gry/{slug}`, metadane, tagi, link do sklepu, podobne gry, błąd 404 |
-| `openspec/specs/turbo-stimulus-i-assety/spec.md` | Turbo Frame `games`, Stimulus `filter-form` (debounce 350 ms, fokus), Importmap, ciemny CSS |
+| `openspec/specs/turbo-stimulus-i-assety/spec.md` | Komponenty React, debounce i fokus wyszukiwarki, Importmap, stylówka Poziom Jeden |
 | `openspec/specs/model-i-dane-gier/spec.md` | Encja `Game`, walidacje, migracje, baza `_test`, 12 gier z fixtures, okładki SVG, testy |
 | `openspec/specs/architektura-cqrs/spec.md` | Warstwy, szyny CQRS, komendy CLI |
 | `openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md` | Konta, logowanie, role i uprawnienia |
@@ -2062,19 +2068,6 @@ cat > 'assets/controllers.json' <<'__KONIEC_PLIKU__'
                 "enabled": true,
                 "fetch": "eager"
             }
-        },
-        "@symfony/ux-turbo": {
-            "turbo-core": {
-                "enabled": true,
-                "fetch": "eager",
-                "autoimport": {
-                    "@symfony/ux-turbo/dist/mercure_stream_source_element.js": true
-                }
-            },
-            "mercure-turbo-stream": {
-                "enabled": false,
-                "fetch": "eager"
-            }
         }
     },
     "entrypoints": []
@@ -2091,20 +2084,6 @@ const tokenCheck = /^[-_/+a-zA-Z0-9]{24,}$/;
 document.addEventListener('submit', function (event) {
     generateCsrfToken(event.target);
 }, true);
-
-// When @hotwired/turbo handles form submissions, send the CSRF token in a header in addition to a cookie
-// The `framework.csrf_protection.check_header` config option needs to be enabled for the header to be checked
-document.addEventListener('turbo:submit-start', function (event) {
-    const h = generateCsrfHeaders(event.detail.formSubmission.formElement);
-    Object.keys(h).map(function (k) {
-        event.detail.formSubmission.fetchRequest.headers[k] = h[k];
-    });
-});
-
-// When @hotwired/turbo handles form submissions, remove the CSRF cookie once a form has been submitted
-document.addEventListener('turbo:submit-end', function (event) {
-    removeCsrfToken(event.detail.formSubmission.formElement);
-});
 
 export function generateCsrfToken (formElement) {
     const csrfField = getCsrfField(formElement);
@@ -2128,92 +2107,12 @@ export function generateCsrfToken (formElement) {
     }
 }
 
-export function generateCsrfHeaders (formElement) {
-    const headers = {};
-    const csrfField = getCsrfField(formElement);
-
-    if (!csrfField) {
-        return headers;
-    }
-
-    const csrfCookie = csrfField.getAttribute('data-csrf-protection-cookie-value');
-
-    if (tokenCheck.test(csrfField.value) && nameCheck.test(csrfCookie)) {
-        headers[csrfCookie] = csrfField.value;
-    }
-
-    return headers;
-}
-
-export function removeCsrfToken (formElement) {
-    const csrfField = getCsrfField(formElement);
-
-    if (!csrfField) {
-        return;
-    }
-
-    const csrfCookie = csrfField.getAttribute('data-csrf-protection-cookie-value');
-
-    if (tokenCheck.test(csrfField.value) && nameCheck.test(csrfCookie)) {
-        const cookie = csrfCookie + '_' + csrfField.value + '=0; path=/; samesite=strict; max-age=0';
-
-        document.cookie = window.location.protocol === 'https:' ? '__Host-' + cookie + '; secure' : cookie;
-    }
-}
-
 function getCsrfField (formElement) {
     return Array.from(formElement.elements).find((field) => field.matches('input[data-controller="csrf-protection"], input[name="_csrf_token"]'));
 }
 
 /* stimulusFetch: 'lazy' */
 export default 'csrf-protection-controller';
-__KONIEC_PLIKU__
-mkdir -p "$(dirname 'assets/controllers/filter_form_controller.js')"
-cat > 'assets/controllers/filter_form_controller.js' <<'__KONIEC_PLIKU__'
-import { Controller } from '@hotwired/stimulus';
-
-const DEBOUNCE_MS = 350;
-const FOCUS_KEY = 'poziomjeden.filterFocus';
-
-/**
- * Automatycznie wysyła formularz filtrów do Turbo Frame:
- * - przy wpisywaniu w wyszukiwarkę (debounce, z zachowaniem fokusu kursora),
- * - przy zmianie listy typów lub sortowania.
- */
-export default class extends Controller {
-    static targets = ['query'];
-
-    connect() {
-        if (sessionStorage.getItem(FOCUS_KEY) === '1' && this.hasQueryTarget) {
-            sessionStorage.removeItem(FOCUS_KEY);
-            const input = this.queryTarget;
-            input.focus();
-            const len = input.value.length;
-            try {
-                input.setSelectionRange(len, len);
-            } catch {
-                // input[type=search] w niektórych przeglądarkach może ignorować selectionRange
-            }
-        }
-    }
-
-    disconnect() {
-        clearTimeout(this.timeout);
-    }
-
-    onQueryInput() {
-        clearTimeout(this.timeout);
-        this.timeout = setTimeout(() => this.submitForm(), DEBOUNCE_MS);
-    }
-
-    submitForm() {
-        if (document.activeElement === this.element.querySelector('input[type="search"]')) {
-            sessionStorage.setItem(FOCUS_KEY, '1');
-        }
-
-        this.element.requestSubmit();
-    }
-}
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'assets/fonts/outfit-latin-ext.woff2')"
 base64 -d > 'assets/fonts/outfit-latin-ext.woff2' <<'__KONIEC_PLIKU__'
@@ -3824,10 +3723,368 @@ cat > 'assets/images/covers/undertale.svg' <<'__KONIEC_PLIKU__'
   <rect x="32" y="515" width="54" height="4" rx="2" fill="#ff4d6d" stroke="none"/>
 </svg>
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/Admin.js')"
+cat > 'assets/react/controllers/Admin.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+import Layout from './Layout.js';
+import GamesManager from './GamesManager.js';
+import DictionaryManager from './DictionaryManager.js';
+
+const h = React.createElement;
+
+export default function Admin(props) {
+    const flashes = Object.entries(props.flashes ?? {}).flatMap(([type, messages]) =>
+        messages.map((message, index) => h('p', { key: `${type}-${index}`, className: `flash flash-${type}`, role: 'status' }, message)),
+    );
+
+    return h(Layout, props,
+        h('section', { className: 'page-banner' },
+            h('span', { className: 'page-banner-label pixel-font' }, 'Administracja'),
+            h('h1', { className: 'pixel-font' }, 'Panel administratora'),
+            h('p', { className: 'banner-desc' }, 'Wszystkie gry katalogu oraz słownik typów gier.'),
+        ),
+        flashes.length > 0 && h('div', { className: 'flash-list' }, flashes),
+        h('section', { className: 'arcade-panel' },
+            h('div', { className: 'panel-head' },
+                h('h2', null, 'Wszystkie gry'),
+                h('a', { href: props.newUrl, className: 'btn-arcade btn-blue btn-small' }, 'Dodaj nową grę'),
+            ),
+            h(GamesManager, props),
+        ),
+        h('section', { className: 'arcade-panel' },
+            h('div', { className: 'panel-head' },
+                h('h2', null, 'Słownik typów'),
+            ),
+            h(DictionaryManager, props),
+        ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/Catalog.js')"
+cat > 'assets/react/controllers/Catalog.js' <<'__KONIEC_PLIKU__'
+import React, { useEffect, useRef, useState } from 'react';
+import Layout from './Layout.js';
+
+const h = React.createElement;
+
+const FOCUS_KEY = 'poziomjeden.filterFocus';
+
+function gameWord(count) {
+    if (count === 1) {
+        return 'grę';
+    }
+    const last = count % 10;
+    const lastTwo = count % 100;
+    if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) {
+        return 'gry';
+    }
+    return 'gier';
+}
+
+function submit(form) {
+    if (!form) {
+        return;
+    }
+    if (typeof form.requestSubmit === 'function') {
+        form.requestSubmit();
+    } else {
+        form.submit();
+    }
+}
+
+export default function Catalog(props) {
+    const {
+        games, total, page, pageCount, types, chipAllUrl, pages, prevUrl, nextUrl,
+        filters, sorts, clearUrl,
+    } = props;
+    const [values, setValues] = useState({
+        q: filters.q,
+        type: filters.type,
+        sort: filters.sort,
+    });
+    const formRef = useRef(null);
+    const timerRef = useRef(null);
+    const queryRef = useRef(null);
+
+    useEffect(() => {
+        // The automatic submit reloads the document, so give the focus back to the search field.
+        if (sessionStorage.getItem(FOCUS_KEY) === '1') {
+            sessionStorage.removeItem(FOCUS_KEY);
+            const input = queryRef.current;
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+        }
+
+        return () => clearTimeout(timerRef.current);
+    }, []);
+
+    const sendLater = () => {
+        if (timerRef.current !== null) {
+            clearTimeout(timerRef.current);
+        }
+        timerRef.current = setTimeout(() => {
+            timerRef.current = null;
+            if (document.activeElement === queryRef.current) {
+                sessionStorage.setItem(FOCUS_KEY, '1');
+            }
+            submit(formRef.current);
+        }, 350);
+    };
+
+    const sendNow = (event) => {
+        if (timerRef.current !== null) {
+            clearTimeout(timerRef.current);
+            timerRef.current = null;
+        }
+        submit(event.target.form);
+    };
+
+    const activeType = types.find((item) => item.value === filters.type);
+    const bannerTitle = activeType ? `Katalog: ${activeType.label}` : 'Katalog gier indie';
+
+    return h(Layout, props,
+        h('section', { className: 'page-banner' },
+            h('span', { className: 'page-banner-label pixel-font' }, 'Poziom Jeden'),
+            h('h1', { className: 'pixel-font' }, bannerTitle),
+            h('p', { className: 'banner-desc' }, 'Odkryj gry polskich twórców niezależnych. Filtruj po typach, sortuj i wybierz kolejną przygodę.'),
+        ),
+        h('form', {
+            ref: formRef,
+            className: 'filter-form',
+            method: 'get',
+            action: props.catalogUrl,
+            role: 'search',
+            'aria-label': 'Filtry katalogu',
+        },
+            h('div', { className: 'filter-field filter-search' },
+                h('label', { htmlFor: 'filter-q' }, 'Szukaj gry'),
+                h('input', {
+                    id: 'filter-q',
+                    ref: queryRef,
+                    type: 'search',
+                    name: 'q',
+                    value: values.q,
+                    placeholder: 'Tytuł, twórca lub zajawka…',
+                    onChange: (event) => {
+                        setValues({ ...values, q: event.target.value });
+                        sendLater();
+                    },
+                }),
+            ),
+            h('div', { className: 'filter-field' },
+                h('label', { htmlFor: 'filter-type' }, 'Typ gry'),
+                h('select', {
+                    id: 'filter-type',
+                    name: 'type',
+                    value: values.type,
+                    onChange: (event) => {
+                        setValues({ ...values, type: event.target.value });
+                        sendNow(event);
+                    },
+                },
+                    h('option', { value: '' }, 'Wszystkie typy'),
+                    types.map((type) => h('option', { key: type.value, value: type.value }, `${type.label} (${type.count})`)),
+                ),
+            ),
+            h('div', { className: 'filter-field' },
+                h('label', { htmlFor: 'filter-sort' }, 'Sortowanie'),
+                h('select', {
+                    id: 'filter-sort',
+                    name: 'sort',
+                    value: values.sort,
+                    onChange: (event) => {
+                        setValues({ ...values, sort: event.target.value });
+                        sendNow(event);
+                    },
+                },
+                    Object.entries(sorts).map(([key, label]) => h('option', { key, value: key }, label)),
+                ),
+            ),
+            h('div', { className: 'filter-actions' },
+                h('button', { type: 'submit', className: 'btn-arcade btn-red' }, 'Filtruj'),
+                clearUrl && h('a', { href: clearUrl, className: 'btn-arcade btn-yellow' }, 'Wyczyść'),
+            ),
+        ),
+        h('div', { className: 'type-chips', 'aria-label': 'Typy gier' },
+            h('a', {
+                href: chipAllUrl,
+                className: filters.type === '' ? 'chip chip-active' : 'chip',
+                'aria-current': filters.type === '' ? 'true' : undefined,
+            }, 'Wszystkie'),
+            types.map((type) => h('a', {
+                key: type.value,
+                href: type.url,
+                className: filters.type === type.value ? 'chip chip-active' : 'chip',
+                'aria-current': filters.type === type.value ? 'true' : undefined,
+            }, `${type.label} (${type.count})`)),
+        ),
+        h('div', { className: 'results-bar' },
+            h('p', { className: 'results-count' }, total === 0 ? 'Brak gier spełniających kryteria' : `Znaleziono ${total} ${gameWord(total)}`),
+            activeType && h('span', { className: 'active-filter' }, `Typ: ${activeType.label}`),
+            h('span', { className: 'active-filter' }, `Sortowanie: ${sorts[filters.sort]}`),
+            h('span', { className: 'active-filter' }, `Strona ${page} z ${pageCount}`),
+        ),
+        total === 0
+            ? h('section', { className: 'empty-state' },
+                h('h2', { className: 'pixel-font' }, 'Nie znaleźliśmy takiej gry'),
+                h('p', null, 'Spróbuj innej frazy lub wyczyść filtry, aby zobaczyć wszystkie gry katalogu.'),
+                h('a', { href: props.catalogUrl, className: 'btn-arcade btn-blue' }, 'Pokaż wszystkie gry'),
+            )
+            : h('section', { className: 'games-grid', 'aria-label': 'Gry' },
+                games.map((game) => h('article', { className: 'game-card', key: game.slug },
+                    game.featured && h('span', { className: 'badge-featured' }, '★ Polecane'),
+                    h('a', { href: game.detailUrl, className: 'post-card-thumb' },
+                        h('img', { src: game.coverUrl, alt: `Okładka gry ${game.title}`, width: 400, height: 560, loading: 'lazy' }),
+                    ),
+                    h('div', { className: 'post-card-body' },
+                        h('div', { className: 'post-card-meta' },
+                            h('span', null, game.releaseYear),
+                            game.typeLabels.map((label) => h('span', { className: 'type-pill', key: label }, label)),
+                        ),
+                        h('h2', { className: 'post-card-title' },
+                            h('a', { href: game.detailUrl }, game.title),
+                        ),
+                        h('p', { className: 'post-card-author' }, game.developer),
+                        h('p', { className: 'post-card-excerpt' }, game.tagline),
+                        h('a', { href: game.detailUrl, className: 'btn-arcade btn-blue btn-small' }, 'Zobacz szczegóły'),
+                    ),
+                )),
+            ),
+        pageCount > 1 && h('nav', { className: 'pagination', 'aria-label': 'Stronicowanie' },
+            prevUrl
+                ? h('a', { href: prevUrl, className: 'page-numbers', rel: 'prev' }, '← Poprzednia')
+                : h('span', { className: 'page-numbers is-disabled', 'aria-disabled': 'true' }, '← Poprzednia'),
+            pages.map((item) => h('a', {
+                key: item.page,
+                href: item.url,
+                className: item.current ? 'page-numbers current' : 'page-numbers',
+                'aria-current': item.current ? 'page' : undefined,
+            }, String(item.page))),
+            nextUrl
+                ? h('a', { href: nextUrl, className: 'page-numbers', rel: 'next' }, 'Następna →')
+                : h('span', { className: 'page-numbers is-disabled', 'aria-disabled': 'true' }, 'Następna →'),
+        ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/DictionaryManager.js')"
+cat > 'assets/react/controllers/DictionaryManager.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+
+const h = React.createElement;
+
+export default function DictionaryManager({ entries, dictionaryAddUrl, dictionaryCsrfToken }) {
+    return h('div', { className: 'dictionary-manager' },
+        h('ul', { className: 'dictionary-list' }, entries.map((entry) =>
+            h('li', { key: entry.id },
+                h('span', null, `${entry.label} (${entry.value})`),
+                h('form', { method: 'post', action: entry.deleteUrl },
+                    h('input', { type: 'hidden', name: '_csrf_token', value: dictionaryCsrfToken }),
+                    h('button', { type: 'submit', className: 'btn-arcade btn-red btn-small' }, 'Usuń'),
+                ),
+            ),
+        )),
+        h('form', { className: 'dictionary-form', method: 'post', action: dictionaryAddUrl },
+            h('input', { type: 'hidden', name: '_csrf_token', value: dictionaryCsrfToken }),
+            h('label', { htmlFor: 'dictionary-value' }, 'Nowy typ (wartość)'),
+            h('input', { id: 'dictionary-value', type: 'text', name: 'value', required: true }),
+            h('button', { type: 'submit', className: 'btn-arcade btn-green btn-small' }, 'Dodaj typ'),
+        ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/Error404.js')"
+cat > 'assets/react/controllers/Error404.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+import Layout from './Layout.js';
+
+const h = React.createElement;
+
+export default function Error404(props) {
+    return h(Layout, props,
+        h('section', { className: 'error-404 arcade-panel' },
+            h('p', { className: 'code pixel-font' }, '404'),
+            h('h1', { className: 'pixel-font' }, 'Poziom nie istnieje!'),
+            h('p', null, 'Ta strona zaginęła w labiryncie. Wróć do katalogu i znajdź kolejną grę.'),
+            h('a', { href: props.searchUrl, className: 'btn-arcade btn-red' }, 'Przejdź do katalogu gier'),
+        ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/GameDetails.js')"
+cat > 'assets/react/controllers/GameDetails.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+import Layout from './Layout.js';
+
+const h = React.createElement;
+
+export default function GameDetails(props) {
+    const { game, breadcrumbs, relatedHeading, related } = props;
+
+    return h(Layout, props,
+        h('nav', { className: 'breadcrumbs', 'aria-label': 'Ścieżka nawigacji' },
+            breadcrumbs.map((item, index) => h(React.Fragment, { key: index },
+                index > 0 && h('span', { className: 'breadcrumb-sep', 'aria-hidden': 'true' }, ' / '),
+                item.url
+                    ? h('a', { href: item.url }, item.label)
+                    : h('span', { 'aria-current': 'page' }, item.label),
+            )),
+        ),
+        h('article', { className: 'article-card game-details' },
+            h('div', { className: 'game-details-cover' },
+                h('img', { src: game.coverUrl, alt: `Okładka gry ${game.title}`, width: 400, height: 560 }),
+            ),
+            h('div', { className: 'article-content' },
+                game.featured && h('span', { className: 'badge-featured' }, '★ Polecane przez redakcję'),
+                h('h1', null, game.title),
+                h('p', { className: 'game-details-tagline' }, game.tagline),
+                h('div', { className: 'entry-meta' },
+                    h('span', { className: 'entry-meta-item' }, game.developer),
+                    h('span', { className: 'entry-meta-item' }, `Premiera: ${game.releaseDateDisplay}`),
+                    game.typeLinks.map((type) => h('span', { className: 'entry-meta-item', key: type.value },
+                        h('a', { href: type.url }, type.label),
+                    )),
+                ),
+                game.descriptionParagraphs.map((paragraph, index) => h('p', { key: index }, paragraph)),
+                game.tags.length > 0 && h('div', { className: 'tags-list', 'aria-label': 'Tagi' },
+                    game.tags.map((tag) => h('span', { className: 'tag', key: tag }, tag)),
+                ),
+                h('div', { className: 'game-details-actions' },
+                    h('a', { href: props.catalogUrl, className: 'btn-arcade btn-blue btn-small' }, '← Wróć do katalogu'),
+                    game.storeUrl && h('a', {
+                        href: game.storeUrl,
+                        className: 'btn-arcade btn-green btn-small',
+                        target: '_blank',
+                        rel: 'noopener noreferrer nofollow',
+                    }, 'Otwórz stronę gry ↗'),
+                ),
+            ),
+        ),
+        related.length > 0 && h('section', { className: 'related-section' },
+            h('h2', { className: 'pixel-font' }, relatedHeading),
+            h('div', { className: 'games-grid related-grid' },
+                related.map((item) => h('article', { className: 'game-card', key: item.slug },
+                    h('a', { href: item.detailUrl, className: 'post-card-thumb' },
+                        h('img', { src: item.coverUrl, alt: `Okładka gry ${item.title}`, width: 400, height: 560, loading: 'lazy' }),
+                    ),
+                    h('div', { className: 'post-card-body' },
+                        h('div', { className: 'post-card-meta' }, item.releaseYear),
+                        h('h3', { className: 'post-card-title' },
+                            h('a', { href: item.detailUrl }, item.title),
+                        ),
+                        h('p', { className: 'post-card-author' }, item.developer),
+                        h('a', { href: item.detailUrl, className: 'btn-arcade btn-blue btn-small' }, 'Zobacz szczegóły'),
+                    ),
+                )),
+            ),
+        ),
+    );
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'assets/react/controllers/GameForm.js')"
 cat > 'assets/react/controllers/GameForm.js' <<'__KONIEC_PLIKU__'
 import React, { useState } from 'react';
-import * as Turbo from '@hotwired/turbo';
+import Layout from './Layout.js';
 
 const h = React.createElement;
 
@@ -3838,7 +4095,7 @@ const TEXT_FIELDS = [
     { name: 'developer', label: 'Twórca', maxLength: 150 },
 ];
 
-export default function GameForm({ game, types, csrfToken, submitUrl }) {
+export default function GameForm({ game, types, csrfToken, submitUrl, heading, backUrl, ...ui }) {
     const [values, setValues] = useState({
         title: game?.title ?? '',
         slug: game?.slug ?? '',
@@ -3880,7 +4137,7 @@ export default function GameForm({ game, types, csrfToken, submitUrl }) {
             const response = await fetch(submitUrl, { method: 'POST', body: data, headers: { Accept: 'application/json' } });
             const result = await response.json();
             if (response.ok) {
-                Turbo.visit(result.redirect);
+                window.location.assign(result.redirect);
                 return;
             }
             setErrors(result.errors ?? {});
@@ -3907,39 +4164,48 @@ export default function GameForm({ game, types, csrfToken, submitUrl }) {
     });
     const toggle = (value) => setSelected(selected.includes(value) ? selected.filter((type) => type !== value) : [...selected, value]);
 
-    return h('form', { className: 'game-form', onSubmit: submit, noValidate: true },
-        message && h('p', { className: 'form-error', role: 'alert' }, message),
-        TEXT_FIELDS.map(({ name, label, maxLength }) => field(name, label, (props) => h('input', { ...props, ...bind(name), type: 'text', maxLength }))),
-        field('description', 'Opis (akapity oddziel pustą linią)', (props) => h('textarea', { ...props, ...bind('description'), rows: 8 })),
-        h('fieldset', { className: 'field', 'aria-invalid': errors.types ? 'true' : undefined },
-            h('legend', null, 'Typy'),
-            h('div', { className: 'type-options' }, types.map((type) => h('label', { key: type.value },
-                h('input', { type: 'checkbox', name: 'types[]', value: type.value, checked: selected.includes(type.value), onChange: () => toggle(type.value) }),
-                ` ${type.label}`,
-            ))),
-            errors.types && h('p', { className: 'form-error' }, errors.types.join(' ')),
+    return h(Layout, ui,
+        h('section', { className: 'page-banner' },
+            h('span', { className: 'page-banner-label pixel-font' }, 'Strefa twórcy'),
+            h('h1', { className: 'pixel-font' }, heading),
+            h('p', { className: 'banner-desc' }, 'Uzupełnij dane gry i dodaj ją do katalogu Poziom Jeden.'),
         ),
-        field('tags', 'Tagi (po przecinku)', (props) => h('input', { ...props, ...bind('tags'), type: 'text' })),
-        field('releaseDate', 'Data premiery', (props) => h('input', { ...props, ...bind('releaseDate'), type: 'date' })),
-        field('storeUrl', 'Adres sklepu (opcjonalnie)', (props) => h('input', { ...props, ...bind('storeUrl'), type: 'url', maxLength: 255 })),
-        field('coverImage', 'Okładka (PNG, JPEG, WebP lub SVG, do 2 MB)', (props) => h('input', {
-            ...props,
-            type: 'file',
-            accept: 'image/png,image/jpeg,image/webp,image/svg+xml',
-            onChange: (event) => setCover(event.target.files[0] ?? null),
-        })),
-        h('label', null,
-            h('input', { type: 'checkbox', name: 'featured', checked: featured, onChange: (event) => setFeatured(event.target.checked) }),
-            ' Polecana przez redakcję',
+        h('section', { className: 'arcade-panel form-panel' },
+            backUrl && h('a', { href: backUrl, className: 'btn-arcade btn-dark btn-small back-link' }, '← Wróć do panelu'),
+            h('form', { className: 'game-form', onSubmit: submit, noValidate: true },
+                message && h('p', { className: 'flash flash-error', role: 'alert' }, message),
+                TEXT_FIELDS.map(({ name, label, maxLength }) => field(name, label, (props) => h('input', { ...props, ...bind(name), type: 'text', maxLength }))),
+                field('description', 'Opis (akapity oddziel pustą linią)', (props) => h('textarea', { ...props, ...bind('description'), rows: 8 })),
+                h('fieldset', { className: 'field', 'aria-invalid': errors.types ? 'true' : undefined },
+                    h('legend', null, 'Typy'),
+                    h('div', { className: 'type-options' }, types.map((type) => h('label', { key: type.value },
+                        h('input', { type: 'checkbox', name: 'types[]', value: type.value, checked: selected.includes(type.value), onChange: () => toggle(type.value) }),
+                        ` ${type.label}`,
+                    ))),
+                    errors.types && h('p', { className: 'form-error' }, errors.types.join(' ')),
+                ),
+                field('tags', 'Tagi (po przecinku)', (props) => h('input', { ...props, ...bind('tags'), type: 'text' })),
+                field('releaseDate', 'Data premiery', (props) => h('input', { ...props, ...bind('releaseDate'), type: 'date' })),
+                field('storeUrl', 'Adres sklepu (opcjonalnie)', (props) => h('input', { ...props, ...bind('storeUrl'), type: 'url', maxLength: 255 })),
+                field('coverImage', 'Okładka (PNG, JPEG, WebP lub SVG, do 2 MB)', (props) => h('input', {
+                    ...props,
+                    type: 'file',
+                    accept: 'image/png,image/jpeg,image/webp,image/svg+xml',
+                    onChange: (event) => setCover(event.target.files[0] ?? null),
+                })),
+                h('label', { className: 'checkbox-label' },
+                    h('input', { type: 'checkbox', name: 'featured', checked: featured, onChange: (event) => setFeatured(event.target.checked) }),
+                    ' Polecana przez redakcję',
+                ),
+                h('button', { type: 'submit', className: 'btn-arcade btn-green', disabled: sending }, sending ? 'Zapisywanie…' : 'Zapisz grę'),
+            ),
         ),
-        h('button', { type: 'submit', className: 'btn btn-primary', disabled: sending }, sending ? 'Zapisywanie…' : 'Zapisz grę'),
     );
 }
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'assets/react/controllers/GamesManager.js')"
 cat > 'assets/react/controllers/GamesManager.js' <<'__KONIEC_PLIKU__'
 import React, { useState } from 'react';
-import * as Turbo from '@hotwired/turbo';
 
 const h = React.createElement;
 
@@ -3959,8 +4225,8 @@ export default function GamesManager({ games, isAdmin, csrfToken }) {
         try {
             const response = await fetch(game.deleteUrl, { method: 'POST', body: data, headers: { Accept: 'application/json' } });
             if (response.ok) {
-                // reload the current page: /admin must stay on /admin
-                Turbo.visit(window.location.pathname, { action: 'replace' });
+                // Reload the document so React mounts with fresh props, also on /admin.
+                window.location.reload();
                 return;
             }
             const result = await response.json();
@@ -3972,20 +4238,292 @@ export default function GamesManager({ games, isAdmin, csrfToken }) {
     };
 
     if (games.length === 0) {
-        return h('p', null, 'Nie masz jeszcze żadnej gry.');
+        return h('p', { className: 'empty-state-text' }, 'Nie masz jeszcze żadnej gry.');
     }
 
     return h(React.Fragment, null,
-        error && h('p', { className: 'form-error', role: 'alert' }, error),
+        error && h('p', { className: 'flash flash-error', role: 'alert' }, error),
         h('ul', { className: 'manager-list' }, games.map((game) => h('li', { key: game.id },
             h('img', { src: game.coverUrl, alt: '', width: 48, height: 67 }),
             h('div', { className: 'manager-info' },
                 h('a', { href: game.viewUrl }, h('strong', null, game.title)),
                 h('span', null, [game.typeLabels.join(', '), isAdmin ? game.ownerEmail : null].filter(Boolean).join(' · ')),
             ),
-            h('a', { href: game.editUrl, className: 'btn btn-ghost' }, 'Edytuj'),
-            h('button', { type: 'button', className: 'btn btn-ghost', disabled: deleting === game.id, onClick: () => remove(game) }, 'Usuń'),
+            h('a', { href: game.editUrl, className: 'btn-arcade btn-yellow btn-small' }, 'Edytuj'),
+            h('button', {
+                type: 'button',
+                className: 'btn-arcade btn-red btn-small',
+                disabled: deleting === game.id,
+                onClick: () => remove(game),
+            }, 'Usuń'),
         ))),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/Layout.js')"
+cat > 'assets/react/controllers/Layout.js' <<'__KONIEC_PLIKU__'
+import React, { useState } from 'react';
+import NewsletterBox from './NewsletterBox.js';
+
+const h = React.createElement;
+
+const CLOUDS = [
+    { width: '8rem', height: '2.5rem', top: '5rem', opacity: 0.8, animationDuration: '35s' },
+    { width: '12rem', height: '3.5rem', top: '15rem', opacity: 0.6, animationDuration: '55s' },
+    { width: '10rem', height: '3rem', bottom: '10rem', opacity: 0.7, animationDuration: '45s' },
+];
+
+function Logo() {
+    return h('svg', { width: 40, height: 40, viewBox: '0 0 40 40', fill: 'none', 'aria-hidden': 'true', focusable: 'false' },
+        h('rect', { x: 18, y: 6, width: 8, height: 28, fill: 'var(--m-blue)', stroke: 'black', strokeWidth: 2 }),
+        h('rect', { x: 12, y: 6, width: 8, height: 8, fill: 'var(--m-red)', stroke: 'black', strokeWidth: 2 }),
+        h('rect', { x: 14, y: 28, width: 16, height: 6, fill: 'var(--m-green)', stroke: 'black', strokeWidth: 2 }),
+        h('rect', { x: 22, y: 10, width: 2, height: 4, fill: 'white', fillOpacity: 0.5 }),
+    );
+}
+
+export default function Layout({ children, ...ui }) {
+    const [menuOpen, setMenuOpen] = useState(false);
+
+    const links = [
+        { label: 'Katalog gier', url: ui.catalogUrl },
+        { label: 'Premiery', url: ui.newestUrl },
+        { label: 'Panel twórcy', url: ui.panelUrl },
+        { label: 'Admin', url: ui.adminUrl },
+        { label: 'Zaloguj', url: ui.loginUrl },
+    ].filter((link) => link.url);
+
+    return h(React.Fragment, null,
+        h('a', { className: 'skip-link', href: '#primary' }, 'Przejdź do treści'),
+        h('div', { className: 'sky-clouds', 'aria-hidden': 'true' },
+            CLOUDS.map((cloud, index) => h('div', { className: 'cloud', key: index, style: cloud })),
+        ),
+        h('header', { className: 'site-header' },
+            h('div', { className: 'pjb-container site-header-inner' },
+                h('div', { className: 'header-inner' },
+                    h('div', { className: 'brand' },
+                        h('a', { href: ui.homeUrl, className: 'logo-frame floating', 'aria-label': 'Poziom Jeden — strona główna' },
+                            h(Logo),
+                        ),
+                        h('div', null,
+                            h('a', { href: ui.homeUrl, className: 'brand-name pixel-font' }, 'Poziom Jeden'),
+                            h('span', { className: 'brand-tag' }, 'Katalog gier'),
+                        ),
+                    ),
+                    h('button', {
+                        type: 'button',
+                        className: 'nav-toggle',
+                        'aria-expanded': menuOpen ? 'true' : 'false',
+                        'aria-controls': 'pjb-nav',
+                        'aria-label': menuOpen ? 'Zamknij menu' : 'Otwórz menu',
+                        onClick: () => setMenuOpen(!menuOpen),
+                    },
+                    h('span'), h('span'), h('span'),
+                    ),
+                    h('nav', { id: 'pjb-nav', className: menuOpen ? 'main-nav open' : 'main-nav', 'aria-label': 'Menu główne' },
+                        h('ul', null,
+                            links.map((link) => h('li', { key: link.label },
+                                h('a', { href: link.url, onClick: () => setMenuOpen(false) }, link.label),
+                            )),
+                            ui.username && h('li', { className: 'nav-user' },
+                                h('span', null, ui.username),
+                            ),
+                            ui.logoutUrl && h('li', null,
+                                h('form', { method: 'post', action: ui.logoutUrl, className: 'logout-form' },
+                                    h('input', { type: 'hidden', name: '_csrf_token', 'data-controller': 'csrf-protection', defaultValue: ui.logoutToken }),
+                                    h('button', { type: 'submit', className: 'nav-logout' }, 'Wyloguj'),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+        h('main', { id: 'primary', className: 'site-main' },
+            h('div', { className: 'pjb-container' }, children, h(NewsletterBox, ui.newsletter)),
+        ),
+        h('footer', { className: 'site-footer' },
+            h('div', { className: 'pjb-container' },
+                h('div', { className: 'footer-top' },
+                    h('div', null,
+                        h('div', { className: 'brand', style: { gap: '0.75rem' } },
+                            h('div', { className: 'logo-frame footer-logo' }, h(Logo)),
+                            h('p', { className: 'footer-brand pixel-font' }, 'Poziom Jeden'),
+                        ),
+                        h('p', { className: 'footer-desc' }, 'Polska grupa twórców gier niezależnych i katalog ich produkcji.'),
+                        h('a', { href: ui.homeUrl, className: 'btn-arcade btn-dark btn-small' }, 'Wróć na stronę główną'),
+                    ),
+                    h('div', { className: 'footer-widgets' },
+                        h('div', { className: 'footer-widget' },
+                            h('h3', { className: 'widget-title pixel-font' }, 'Menu'),
+                            h('nav', { className: 'footer-nav', 'aria-label': 'Menu stopki' },
+                                h('ul', null,
+                                    links.map((link) => h('li', { key: link.label },
+                                        h('a', { href: link.url }, link.label),
+                                    )),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+                h('div', { className: 'footer-bottom' },
+                    h('p', { style: { margin: 0 } }, `© ${new Date().getFullYear()} Poziom Jeden • Polska Grupa Twórców Gier • Symfony + React`),
+                ),
+            ),
+        ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/Login.js')"
+cat > 'assets/react/controllers/Login.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+import Layout from './Layout.js';
+
+const h = React.createElement;
+
+export default function Login(props) {
+    const { loginUrl, csrfToken, lastUsername, error } = props;
+
+    return h(Layout, props,
+        h('section', { className: 'page-banner' },
+            h('span', { className: 'page-banner-label pixel-font' }, 'Strefa twórcy'),
+            h('h1', { className: 'pixel-font' }, 'Zaloguj się'),
+            h('p', { className: 'banner-desc' }, 'Zarządzaj swoimi grami w katalogu Poziom Jeden.'),
+        ),
+        h('section', { className: 'arcade-panel login-panel' },
+            error && h('p', { className: 'flash flash-error', role: 'alert' }, error),
+            h('form', { className: 'game-form', method: 'post', action: loginUrl },
+                h('input', { type: 'hidden', name: '_csrf_token', 'data-controller': 'csrf-protection', defaultValue: csrfToken }),
+                h('div', { className: 'field' },
+                    h('label', { htmlFor: 'login-email' }, 'E-mail'),
+                    h('input', {
+                        id: 'login-email',
+                        type: 'email',
+                        name: 'email',
+                        autoComplete: 'email',
+                        defaultValue: lastUsername ?? '',
+                        required: true,
+                    }),
+                ),
+                h('div', { className: 'field' },
+                    h('label', { htmlFor: 'login-password' }, 'Hasło'),
+                    h('input', {
+                        id: 'login-password',
+                        type: 'password',
+                        name: 'password',
+                        autoComplete: 'current-password',
+                        required: true,
+                    }),
+                ),
+                h('button', { type: 'submit', className: 'btn-arcade btn-green' }, 'Zaloguj'),
+            ),
+        ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/NewsletterBox.js')"
+cat > 'assets/react/controllers/NewsletterBox.js' <<'__KONIEC_PLIKU__'
+import React, { useState } from 'react';
+
+const h = React.createElement;
+
+export default function NewsletterBox({ subscribeUrl, unsubscribeUrl, csrfToken }) {
+    const [leaving, setLeaving] = useState(false);
+    const [sending, setSending] = useState(false);
+    const [result, setResult] = useState(null);
+
+    const submit = async (event) => {
+        event.preventDefault();
+        setSending(true);
+        setResult(null);
+        try {
+            const response = await fetch(leaving ? unsubscribeUrl : subscribeUrl, {
+                method: 'POST',
+                body: new FormData(event.target),
+                headers: { Accept: 'application/json' },
+            });
+            if (response.status === 429) {
+                setResult({ ok: false, message: 'Za dużo prób. Spróbuj za kilkanaście minut.' });
+            } else {
+                const { message } = await response.json();
+                setResult({ ok: response.ok, message });
+            }
+        } catch {
+            setResult({ ok: false, message: 'Nie udało się wysłać formularza. Spróbuj ponownie.' });
+        }
+        setSending(false);
+    };
+
+    return h('section', { className: 'arcade-panel newsletter', 'aria-labelledby': 'newsletter-title' },
+        h('h2', { id: 'newsletter-title', className: 'pixel-font' }, 'Newsletter'),
+        h('p', null, leaving
+            ? 'Podaj adres, a wyślemy na niego odnośnik do wypisu.'
+            : 'Nowe gry i wieści od Poziom Jeden na Twój e-mail. Zapis potwierdzasz z maila i możesz się wypisać w każdej chwili.'),
+        h('form', { className: 'newsletter-form', onSubmit: submit, noValidate: true },
+            h('input', { type: 'hidden', name: '_csrf_token', 'data-controller': 'csrf-protection', defaultValue: csrfToken }),
+            h('label', { className: 'visually-hidden', htmlFor: 'newsletter-email' }, 'Adres e-mail'),
+            h('input', { id: 'newsletter-email', type: 'email', name: 'email', autoComplete: 'email', placeholder: 'twoj@email.pl', maxLength: 180 }),
+            h('button', { type: 'submit', className: leaving ? 'btn-arcade btn-red' : 'btn-arcade btn-green', disabled: sending },
+                leaving ? 'Wypisz mnie' : 'Zapisz mnie'),
+        ),
+        result && h('p', { className: result.ok ? 'flash flash-success' : 'flash flash-error', role: 'status' }, result.message),
+        h('button', {
+            type: 'button',
+            className: 'link-button',
+            onClick: () => {
+                setLeaving(!leaving);
+                setResult(null);
+            },
+        }, leaving ? 'Wróć do zapisu' : 'Chcę się wypisać'),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/NewsletterPage.js')"
+cat > 'assets/react/controllers/NewsletterPage.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+import Layout from './Layout.js';
+
+const h = React.createElement;
+
+export default function NewsletterPage(props) {
+    const { heading, message, buttonLabel, actionUrl, csrfToken } = props;
+
+    return h(Layout, props,
+        h('section', { className: 'error-404 arcade-panel' },
+            h('h1', { className: 'pixel-font' }, heading),
+            h('p', null, message),
+            actionUrl
+                ? h('form', { method: 'post', action: actionUrl },
+                    h('input', { type: 'hidden', name: '_csrf_token', 'data-controller': 'csrf-protection', defaultValue: csrfToken }),
+                    h('button', { type: 'submit', className: 'btn-arcade btn-green' }, buttonLabel),
+                )
+                : h('a', { href: props.catalogUrl, className: 'btn-arcade btn-blue' }, 'Przejdź do katalogu gier'),
+        ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/Panel.js')"
+cat > 'assets/react/controllers/Panel.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+import Layout from './Layout.js';
+import GamesManager from './GamesManager.js';
+
+const h = React.createElement;
+
+export default function Panel(props) {
+    return h(Layout, props,
+        h('section', { className: 'page-banner' },
+            h('span', { className: 'page-banner-label pixel-font' }, 'Strefa twórcy'),
+            h('h1', { className: 'pixel-font' }, 'Panel twórcy'),
+            h('p', { className: 'banner-desc' }, 'Dodawaj, edytuj i usuwaj swoje gry w katalogu Poziom Jeden.'),
+        ),
+        h('section', { className: 'arcade-panel' },
+            h('div', { className: 'panel-head' },
+                h('h2', null, 'Moje gry'),
+                h('a', { href: props.newUrl, className: 'btn-arcade btn-blue btn-small' }, 'Dodaj nową grę'),
+            ),
+            h(GamesManager, props),
+        ),
     );
 }
 __KONIEC_PLIKU__
@@ -3998,23 +4536,51 @@ export default app;
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'assets/styles/app.css')"
 cat > 'assets/styles/app.css' <<'__KONIEC_PLIKU__'
+/* Poziom Jeden: arcade theme for the React catalog. */
+
+@font-face {
+    font-family: 'Outfit';
+    src: url('../fonts/outfit-latin.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Outfit';
+    src: url('../fonts/outfit-latin-ext.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: 'Press Start 2P';
+    src: url('../fonts/press-start-2p-latin.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Press Start 2P';
+    src: url('../fonts/press-start-2p-latin-ext.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
-    --bg: #0d0c14;
-    --bg-soft: #14121e;
-    --surface: #191726;
-    --surface-2: #211e31;
-    --border: #2c2842;
-    --border-strong: #3f395e;
-    --text: #f3f0ff;
-    --text-muted: #a49ebc;
-    --accent: #ff6b4a;
-    --accent-strong: #ff866b;
-    --accent-2: #a78bfa;
-    --success: #34d399;
-    --radius: 16px;
-    --radius-sm: 10px;
-    --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-    --font: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --m-red: #FF0000;
+    --m-yellow: #FFCC00;
+    --m-blue: #0070FF;
+    --m-green: #00A000;
+    --m-sky: #5C94FC;
+    --ink: #000000;
+    --paper: #ffffff;
+    --muted: #4b5563;
 }
 
 *, *::before, *::after {
@@ -4022,805 +4588,1227 @@ cat > 'assets/styles/app.css' <<'__KONIEC_PLIKU__'
 }
 
 html {
-    color-scheme: dark;
     scroll-behavior: smooth;
 }
 
 body {
     margin: 0;
-    font-family: var(--font);
-    background:
-        radial-gradient(900px 500px at 85% -10%, rgba(167, 139, 250, 0.14), transparent 60%),
-        radial-gradient(700px 420px at 0% 0%, rgba(255, 107, 74, 0.12), transparent 55%),
-        var(--bg);
-    color: var(--text);
-    line-height: 1.6;
+    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--m-sky);
+    color: var(--ink);
+    overflow-x: hidden;
+    line-height: 1.5;
     min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-}
-
-a {
-    color: inherit;
-    text-decoration: none;
-}
-
-a:hover {
-    color: var(--accent-strong);
 }
 
 img {
     max-width: 100%;
-    display: block;
+    height: auto;
 }
 
-button, input, select {
+a {
+    color: var(--m-blue);
+}
+
+a:hover {
+    color: var(--m-red);
+}
+
+button,
+input,
+select,
+textarea {
     font: inherit;
 }
 
 :focus-visible {
-    outline: 3px solid var(--accent);
+    outline: 4px solid var(--m-yellow);
     outline-offset: 3px;
 }
 
-.container {
-    width: min(1200px, calc(100% - 2.5rem));
-    margin-inline: auto;
+.pixel-font {
+    font-family: 'Press Start 2P', 'Courier New', monospace;
 }
 
-/* Header */
-.site-header {
-    position: sticky;
+.skip-link {
+    position: absolute;
+    left: -9999px;
     top: 0;
-    z-index: 20;
-    background: rgba(13, 12, 20, 0.85);
-    backdrop-filter: blur(14px);
-    border-bottom: 1px solid var(--border);
+    background: #000;
+    color: #fff;
+    padding: 0.75rem 1.5rem;
+    z-index: 9999;
+}
+
+.skip-link:focus {
+    left: 0;
+    color: #fff;
+}
+
+.noscript-notice {
+    margin: 0;
+    padding: 1rem 1.25rem;
+    background: var(--m-yellow);
+    border-top: 4px solid #000;
+    text-align: center;
+    font-weight: 900;
+}
+
+/* The React root keeps the footer at the bottom of short pages. */
+#app {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+/* Clouds */
+.sky-clouds {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.cloud {
+    position: absolute;
+    left: -200px;
+    background: #fff;
+    border-radius: 50px;
+    animation: cloud-move linear infinite;
+}
+
+@keyframes cloud-move {
+    from { transform: translateX(-200px); }
+    to { transform: translateX(calc(100vw + 400px)); }
+}
+
+/* Layout */
+.pjb-container {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+}
+
+.site-header {
+    padding: 1.5rem 0;
+    position: relative;
+    z-index: 2;
+}
+
+.site-header-inner {
+    position: relative;
 }
 
 .header-inner {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1.25rem;
-    min-height: 68px;
-    flex-wrap: wrap;
+    gap: 1.5rem;
 }
 
 .brand {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 0.6rem;
-    font-size: 1.35rem;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-}
-
-.brand:hover {
-    color: var(--text);
-}
-
-.brand-mark {
-    display: inline-grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #12101b;
-    font-size: 1.1rem;
-}
-
-.brand-accent {
-    color: var(--accent);
-}
-
-.main-nav {
-    display: flex;
-    gap: 1.5rem;
-    color: var(--text-muted);
-    font-weight: 500;
-    font-size: 0.95rem;
-}
-
-.tech-badge {
-    font-size: 0.78rem;
-    padding: 0.3rem 0.7rem;
-    border-radius: 999px;
-    border: 1px solid var(--border-strong);
-    color: var(--accent-2);
-    background: rgba(167, 139, 250, 0.08);
-}
-
-.site-main {
-    flex: 1;
-}
-
-/* Hero */
-.hero {
-    padding: 4rem 0 2rem;
-}
-
-.eyebrow {
-    color: var(--accent);
-    text-transform: uppercase;
-    font-size: 0.8rem;
-    letter-spacing: 0.16em;
-    font-weight: 700;
-    margin: 0 0 0.75rem;
-}
-
-.hero h1 {
-    font-size: clamp(2.4rem, 6vw, 4.2rem);
-    line-height: 1.05;
-    letter-spacing: -0.04em;
-    margin: 0 0 1.1rem;
-}
-
-.text-accent {
-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-}
-
-.hero-lead {
-    color: var(--text-muted);
-    max-width: 640px;
-    font-size: 1.08rem;
-    margin: 0;
-}
-
-/* Filter panel */
-.catalog-section {
-    padding-bottom: 4rem;
-}
-
-.filter-panel {
-    background: rgba(25, 23, 38, 0.85);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 1.25rem;
-    margin-bottom: 1.5rem;
-}
-
-.filter-form {
-    display: grid;
-    grid-template-columns: minmax(220px, 2fr) minmax(170px, 1fr) minmax(170px, 1fr) auto;
     gap: 1rem;
-    align-items: end;
 }
 
-.field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
+.brand-name {
+    display: block;
+    font-size: 0.9rem;
+    letter-spacing: -1px;
+    color: #fff;
+    text-decoration: none;
+    text-shadow: 2px 2px 0 #000;
 }
 
-.field label {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--text-muted);
+@media (min-width: 768px) {
+    .brand-name { font-size: 1.25rem; }
+}
+
+.brand-name:hover {
+    color: var(--m-yellow);
+}
+
+.brand-tag {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 9px;
+    font-weight: 900;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.2em;
+    color: #fff;
+    background: #000;
+    padding: 4px 8px;
 }
 
-.field input,
-.field select {
-    background: var(--bg-soft);
-    border: 1px solid var(--border-strong);
-    color: var(--text);
-    border-radius: var(--radius-sm);
-    padding: 0.65rem 0.85rem;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+.logo-frame {
+    background: #fff;
+    border: 4px solid #000;
+    border-radius: 18px;
+    padding: 8px;
+    box-shadow: 4px 4px 0 #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
 }
 
-.field input:focus,
-.field select:focus {
-    border-color: var(--accent);
+.floating {
+    animation: float 3s ease-in-out infinite;
 }
 
-.field-actions {
-    flex-direction: row;
+@keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+.main-nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
     align-items: center;
     gap: 0.5rem;
 }
 
-.btn {
+.main-nav li a,
+.nav-user,
+.nav-logout {
+    display: block;
+    padding: 0.6rem 1rem;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-decoration: none;
+    text-shadow: 1px 1px 0 #000;
+    transition: all 0.1s ease;
+}
+
+.main-nav li a:hover {
+    background: #000;
+    color: var(--m-yellow);
+    text-shadow: none;
+    border-radius: 10px;
+}
+
+.nav-user {
+    color: var(--m-yellow);
+    opacity: 0.9;
+}
+
+.logout-form {
+    margin: 0;
+}
+
+.nav-logout {
+    background: var(--m-red);
+    border: 3px solid #000;
+    border-radius: 10px;
+    box-shadow: 3px 3px 0 #000;
+    cursor: pointer;
+    text-shadow: none;
+}
+
+.nav-toggle {
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    width: 52px;
+    height: 52px;
+    background: #fff;
+    border: 4px solid #000;
+    border-radius: 14px;
+    box-shadow: 4px 4px 0 #000;
+    cursor: pointer;
+    padding: 10px;
+}
+
+.nav-toggle span {
+    display: block;
+    height: 4px;
+    background: #000;
+    border-radius: 4px;
+}
+
+.site-main {
+    flex-grow: 1;
+    padding-top: 2.5rem;
+    padding-bottom: 5rem;
+    position: relative;
+    z-index: 1;
+}
+
+/* Banner */
+.page-banner {
+    background: #fff;
+    border: 4px solid #000;
+    border-radius: 60px;
+    box-shadow: 15px 15px 0 #000;
+    padding: 2.5rem 2rem;
+    margin-bottom: 2.5rem;
+    text-align: center;
+    position: relative;
+}
+
+.page-banner-label {
+    display: inline-block;
+    background: var(--m-yellow);
+    border: 3px solid #000;
+    border-radius: 12px;
+    padding: 6px 16px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    font-weight: 900;
+    transform: rotate(-1deg);
+}
+
+.page-banner h1 {
+    font-size: clamp(1.4rem, 5vw, 3.2rem);
+    font-weight: 900;
+    line-height: 1.25;
+    margin: 1.5rem 0 1rem;
+    color: #fff;
+    /* White letters need an outline to stay readable on the white banner. */
+    -webkit-text-stroke: 6px #000;
+    paint-order: stroke fill;
+    text-shadow: 6px 6px 0 #000;
+}
+
+.banner-desc {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #000;
+    max-width: 640px;
+    margin: 0 auto;
+}
+
+/* Buttons */
+.btn-arcade {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.4rem;
-    border-radius: var(--radius-sm);
-    padding: 0.68rem 1.2rem;
-    font-weight: 600;
-    font-size: 0.92rem;
-    border: 1px solid transparent;
+    padding: 0.9rem 1.8rem;
+    border: 4px solid #000;
+    border-radius: 12px;
+    font-weight: 900;
+    text-transform: uppercase;
+    transition: all 0.1s;
     cursor: pointer;
-    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    box-shadow: 6px 6px 0 #000;
+    text-decoration: none;
+    color: #fff;
+    font-size: 13px;
+    align-self: flex-start;
 }
 
-.btn:hover {
-    transform: translateY(-1px);
+.btn-arcade:hover {
+    color: #fff;
 }
 
-.btn-primary {
-    background: linear-gradient(135deg, var(--accent), #ff5230);
-    color: #140c0a;
+.btn-arcade:active {
+    transform: translate(4px, 4px);
+    box-shadow: 2px 2px 0 #000;
 }
 
-.btn-primary:hover {
-    color: #140c0a;
-    filter: brightness(1.08);
+.btn-arcade:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
-.btn-ghost {
-    background: transparent;
-    border-color: var(--border-strong);
-    color: var(--text-muted);
+.btn-blue { background-color: var(--m-blue); }
+.btn-green { background-color: var(--m-green); }
+.btn-red { background-color: var(--m-red); }
+.btn-yellow { background-color: var(--m-yellow); color: #000; }
+.btn-yellow:hover { color: #000; }
+.btn-dark { background-color: #000; color: #fff; }
+.btn-small { padding: 0.6rem 1.2rem; font-size: 12px; }
+
+/* Filter form */
+.filter-form {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr 1fr auto;
+    gap: 0.9rem;
+    align-items: end;
+    background: #fff;
+    border: 4px solid #000;
+    border-radius: 20px;
+    box-shadow: 8px 8px 0 #000;
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
 }
 
-.btn-ghost:hover {
-    color: var(--text);
-    border-color: var(--accent);
+.filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.filter-field label,
+.game-form label,
+.dictionary-form label {
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.filter-field input,
+.filter-field select,
+.game-form input:not([type="checkbox"]):not([type="file"]),
+.game-form textarea,
+.dictionary-form input {
+    width: 100%;
+    border: 3px solid #000;
+    border-radius: 12px;
+    background: #fff;
+    padding: 0.7rem 0.9rem;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--ink);
+}
+
+.game-form textarea {
+    resize: vertical;
+}
+
+.filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
 }
 
 .type-chips {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-top: 1.1rem;
-    padding-top: 1.1rem;
-    border-top: 1px solid var(--border);
+    margin-bottom: 1.5rem;
 }
 
 .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.32rem 0.8rem;
+    background: #fff;
+    color: var(--ink);
+    border: 3px solid #000;
     border-radius: 999px;
-    background: var(--bg-soft);
-    border: 1px solid var(--border);
-    font-size: 0.84rem;
-    color: var(--text-muted);
-    transition: all 0.15s ease;
+    box-shadow: 3px 3px 0 #000;
+    padding: 0.4rem 0.9rem;
+    font-size: 12px;
+    font-weight: 900;
+    text-decoration: none;
 }
 
 .chip:hover {
-    border-color: var(--accent);
-    color: var(--text);
+    background: var(--m-yellow);
+    color: var(--ink);
 }
 
-.chip-active {
-    background: rgba(255, 107, 74, 0.15);
-    border-color: var(--accent);
-    color: var(--accent-strong);
-}
-
-.chip-count {
-    font-size: 0.75rem;
-    opacity: 0.75;
+.chip-active,
+.chip-active:hover {
+    background: #000;
+    color: var(--m-yellow);
 }
 
 .results-bar {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
     flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-bottom: 1.25rem;
-    color: var(--text-muted);
-    font-size: 0.92rem;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 1.5rem;
+    color: #fff;
+    font-weight: 900;
+    text-shadow: 1px 1px 0 #000;
 }
 
 .results-count {
-    margin: 0;
-}
-
-.results-count strong {
-    color: var(--text);
+    margin: 0 0.5rem 0 0;
+    font-size: 1.05rem;
 }
 
 .active-filter {
-    padding: 0.25rem 0.7rem;
+    background: #000;
+    color: var(--m-yellow);
     border-radius: 999px;
-    background: var(--surface-2);
-    font-size: 0.82rem;
+    padding: 0.3rem 0.8rem;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-shadow: none;
 }
 
-/* Cards */
+/* Games grid */
 .games-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1.5rem;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem;
 }
 
 .game-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    background: #fff;
+    border: 4px solid #000;
+    border-radius: 32px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    position: relative;
+    box-shadow: 8px 8px 0 #000;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .game-card:hover {
-    transform: translateY(-4px);
-    border-color: var(--border-strong);
-    box-shadow: var(--shadow);
-}
-
-.card-cover {
-    position: relative;
-    aspect-ratio: 400 / 560;
-    background: var(--bg-soft);
-    overflow: hidden;
-}
-
-.card-cover img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform 0.35s ease;
-}
-
-.game-card:hover .card-cover img {
-    transform: scale(1.03);
+    transform: translateY(-8px);
+    box-shadow: 8px 8px 0 var(--m-blue);
 }
 
 .badge-featured {
     position: absolute;
-    top: 12px;
-    left: 12px;
-    background: rgba(13, 12, 20, 0.88);
-    backdrop-filter: blur(6px);
-    color: #fbbf24;
-    border: 1px solid rgba(251, 191, 36, 0.4);
-    font-size: 0.75rem;
-    font-weight: 700;
-    padding: 0.25rem 0.65rem;
-    border-radius: 999px;
+    top: 0.8rem;
+    left: 0.8rem;
+    z-index: 2;
+    background: var(--m-yellow);
+    color: var(--ink);
+    border: 3px solid #000;
+    border-radius: 12px;
+    box-shadow: 4px 4px 0 #000;
+    padding: 0.35rem 0.7rem;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
 }
 
-.badge-static {
-    position: static;
-    display: inline-block;
-    margin-bottom: 0.9rem;
+.post-card-thumb {
+    display: block;
+    border-bottom: 4px solid #000;
+    aspect-ratio: 5 / 7;
+    overflow: hidden;
+    background: var(--m-blue);
 }
 
-.card-body {
-    padding: 1.2rem 1.25rem 1.25rem;
+.post-card-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.post-card-body {
+    padding: 1.5rem;
     display: flex;
     flex-direction: column;
-    flex: 1;
+    flex-grow: 1;
 }
 
-.card-meta {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.65rem;
-}
-
-.type-list {
+.post-card-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.75rem;
+    color: #555;
 }
 
 .type-pill {
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: var(--accent-2);
-    background: rgba(167, 139, 250, 0.12);
-    padding: 0.2rem 0.6rem;
+    display: inline-block;
+    background: var(--m-yellow);
+    color: var(--ink);
+    border: 2px solid #000;
     border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 10px;
+    font-weight: 900;
 }
 
-.release-year {
-    color: var(--text-muted);
-    font-size: 0.8rem;
+.post-card-title {
+    margin: 0 0 0.4rem;
+    font-size: 1.35rem;
+    font-weight: 900;
+    line-height: 1.2;
 }
 
-.card-title {
-    margin: 0 0 0.2rem;
-    font-size: 1.3rem;
-    line-height: 1.25;
-    letter-spacing: -0.02em;
+.post-card-title a {
+    color: var(--ink);
+    text-decoration: none;
 }
 
-.card-title a:hover {
-    color: var(--accent-strong);
+.post-card-title a:hover {
+    color: var(--m-blue);
 }
 
-.card-developer {
-    margin: 0 0 0.7rem;
+.post-card-author {
+    margin: 0 0 0.6rem;
     font-size: 0.85rem;
-    color: var(--text-muted);
+    font-weight: 800;
+    color: var(--m-blue);
 }
 
-.card-tagline {
-    margin: 0 0 1.1rem;
-    font-size: 0.92rem;
-    color: #c8c2dc;
-    flex: 1;
-}
-
-.card-footer {
-    padding-top: 0.9rem;
-    border-top: 1px solid var(--border);
-}
-
-.card-link {
-    font-weight: 600;
+.post-card-excerpt {
     font-size: 0.9rem;
-    color: var(--accent-strong);
+    font-weight: 700;
+    color: var(--muted);
+    margin: 0 0 1.25rem;
+    flex-grow: 1;
 }
 
 .empty-state {
+    background: #fff;
+    border: 4px solid #000;
+    border-radius: 32px;
+    box-shadow: 10px 10px 0 #000;
+    padding: 3rem 2rem;
     text-align: center;
-    padding: 4rem 1.5rem;
-    border: 1px dashed var(--border-strong);
-    border-radius: var(--radius);
-    background: var(--surface);
 }
 
 .empty-state h2 {
-    margin-top: 0;
+    font-size: 1.2rem;
+    margin: 0 0 1rem;
 }
 
 .empty-state p {
-    color: var(--text-muted);
-    margin-bottom: 1.5rem;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 0 0 1.5rem;
+}
+
+.empty-state .btn-arcade {
+    margin: 0 auto;
 }
 
 /* Pagination */
 .pagination {
     display: flex;
     justify-content: center;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 2.5rem;
-}
-
-.page-link {
-    min-width: 40px;
-    padding: 0.45rem 0.85rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--surface);
-    text-align: center;
-    font-size: 0.9rem;
-}
-
-a.page-link:hover {
-    border-color: var(--accent);
-}
-
-.page-current {
-    background: var(--accent);
-    color: #140c0a;
-    border-color: var(--accent);
-    font-weight: 700;
-}
-
-.page-disabled {
-    color: var(--border-strong);
-    cursor: not-allowed;
-}
-
-/* Detail page */
-.detail-page {
-    padding-top: 2rem;
-    padding-bottom: 4rem;
-}
-
-.breadcrumbs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    align-items: center;
-    color: var(--text-muted);
-    font-size: 0.9rem;
-    margin-bottom: 1.75rem;
-}
-
-.breadcrumbs a:hover {
-    color: var(--accent-strong);
-}
-
-.detail-grid {
-    display: grid;
-    grid-template-columns: minmax(260px, 380px) 1fr;
-    gap: 2.5rem;
-    align-items: start;
-}
-
-.detail-cover img {
-    width: 100%;
-    border-radius: var(--radius);
-    border: 1px solid var(--border-strong);
-    box-shadow: var(--shadow);
-}
-
-.detail-info h1 {
-    font-size: clamp(2rem, 4vw, 3.2rem);
-    line-height: 1.1;
-    letter-spacing: -0.035em;
-    margin: 0 0 0.75rem;
-}
-
-.detail-tagline {
-    font-size: 1.15rem;
-    color: #c8c2dc;
-    margin: 0 0 1.5rem;
-}
-
-.detail-meta {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 1rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 1rem 1.25rem;
-    margin: 0 0 1.25rem;
-}
-
-.detail-meta dt {
-    font-size: 0.76rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--text-muted);
-    margin-bottom: 0.2rem;
-}
-
-.detail-meta dd {
-    margin: 0;
-    font-weight: 600;
-}
-
-.inline-link {
-    color: var(--accent-strong);
-}
-
-.tag-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    margin-bottom: 1.5rem;
-}
-
-.tag {
-    font-size: 0.8rem;
-    background: var(--surface-2);
-    border: 1px solid var(--border-strong);
-    color: var(--text-muted);
-    border-radius: 6px;
-    padding: 0.2rem 0.6rem;
-}
-
-.detail-description p {
-    margin: 0 0 1rem;
-    color: #ded8f2;
-}
-
-.detail-actions {
-    display: flex;
-    flex-wrap: wrap;
     gap: 0.75rem;
-    margin-top: 1.75rem;
-}
-
-.related-section {
-    margin-top: 4rem;
-    padding-top: 2rem;
-    border-top: 1px solid var(--border);
-}
-
-.related-section h2 {
-    margin-top: 0;
-    font-size: 1.4rem;
-}
-
-.related-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
-}
-
-.related-card {
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 0.75rem;
-    transition: border-color 0.15s ease;
-}
-
-.related-card:hover {
-    border-color: var(--accent);
-}
-
-.related-card img {
-    width: 52px;
-    height: 72px;
-    object-fit: cover;
-    border-radius: 6px;
-    flex-shrink: 0;
-}
-
-.related-card strong {
-    display: block;
-    line-height: 1.25;
-    margin-bottom: 0.2rem;
-}
-
-.related-card span {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-}
-
-/* Footer */
-.site-footer {
-    border-top: 1px solid var(--border);
-    padding: 1.5rem 0;
-    color: var(--text-muted);
-    font-size: 0.85rem;
-}
-
-.footer-inner {
-    display: flex;
-    justify-content: space-between;
+    margin-top: 3rem;
     flex-wrap: wrap;
-    gap: 0.75rem;
 }
 
-.footer-inner p {
-    margin: 0;
+.page-numbers {
+    background: #fff;
+    color: #000;
+    border: 4px solid #000;
+    border-radius: 14px;
+    box-shadow: 4px 4px 0 #000;
+    padding: 0.75rem 1.25rem;
+    font-weight: 900;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    transition: all 0.1s;
 }
 
-.footer-muted {
-    opacity: 0.7;
+.page-numbers:hover:not(.current):not(.is-disabled) {
+    background: var(--m-blue);
+    color: #fff;
+    text-decoration: none;
 }
 
-@media (max-width: 980px) {
-    .filter-form {
-        grid-template-columns: 1fr 1fr;
-    }
-    .field-search {
-        grid-column: 1 / -1;
-    }
-    .games-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .related-grid {
-        grid-template-columns: 1fr;
-    }
+.page-numbers.current {
+    background: var(--m-yellow);
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0 #000;
 }
 
-@media (max-width: 680px) {
-    .tech-badge {
-        display: none;
-    }
-    .filter-form {
-        grid-template-columns: 1fr;
-    }
-    .games-grid {
-        grid-template-columns: 1fr;
-    }
-    .detail-grid {
-        grid-template-columns: 1fr;
-    }
-    .detail-cover {
-        max-width: 300px;
-    }
-    .hero {
-        padding: 2.5rem 0 1.25rem;
-    }
+.page-numbers.is-disabled {
+    opacity: 0.45;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        transition-duration: 0.01ms !important;
-        scroll-behavior: auto !important;
-    }
+/* Panels and forms */
+.arcade-panel {
+    background: #fff;
+    border: 4px solid #000;
+    border-radius: 28px;
+    box-shadow: 10px 10px 0 #000;
+    padding: 1.75rem;
+    margin-bottom: 2rem;
 }
 
-.login-form {
-    display: grid;
-    gap: 1rem;
-    max-width: 22rem;
-}
-
-.form-error {
-    color: var(--accent-strong);
-}
-
-.logout-form button {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-}
-
-.dictionary-list li {
+.panel-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    max-width: 22rem;
+    margin-bottom: 1.25rem;
 }
 
-.flash-success {
-    color: var(--accent-2);
+.panel-head h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 900;
 }
 
-.flash-error {
-    color: var(--accent-strong);
-}
-
-/* Panel */
 .game-form {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 1rem;
-    max-width: 40rem;
 }
 
-.game-form input:not([type="checkbox"]),
-.game-form textarea {
-    font: inherit;
-    color: var(--text);
-    background: var(--bg-soft);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 0.55rem 0.75rem;
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
 }
 
-.game-form [aria-invalid="true"] {
-    border-color: var(--accent);
+.field fieldset,
+fieldset.field {
+    border: 3px solid #000;
+    border-radius: 14px;
+    padding: 1rem;
+    margin: 0;
+}
+
+fieldset.field legend {
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 0 0.4rem;
 }
 
 .type-options {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem;
+    gap: 0.75rem 1.25rem;
 }
 
-.manager-list {
-    list-style: none;
-    padding: 0;
-    display: grid;
-    gap: 0.75rem;
-}
-
-.manager-list li {
+.checkbox-label {
     display: flex;
     align-items: center;
+    gap: 0.5rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.back-link {
+    margin-bottom: 1.25rem;
+}
+
+.form-error {
+    margin: 0;
+    padding: 0.6rem 0.9rem;
+    background: #ffe4e4;
+    border: 3px solid var(--m-red);
+    border-radius: 10px;
+    color: #8b0000;
+    font-weight: 800;
+    font-size: 0.9rem;
+}
+
+.flash-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-bottom: 1.5rem;
+}
+
+.flash {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border: 3px solid #000;
+    border-radius: 12px;
+    font-weight: 900;
+}
+
+.flash-success { background: #d8f7d8; }
+.flash-error { background: #ffe4e4; }
+
+.manager-list,
+.dictionary-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.manager-list li,
+.dictionary-list li {
+    display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 1rem;
+    background: #f9fafb;
+    border: 3px solid #000;
+    border-radius: 16px;
+    padding: 0.75rem 1rem;
+}
+
+.manager-list li img {
+    border: 3px solid #000;
+    border-radius: 8px;
 }
 
 .manager-info {
-    display: grid;
-    flex: 1;
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    min-width: 180px;
+}
+
+.manager-info a {
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 900;
+}
+
+.manager-info a:hover {
+    color: var(--m-blue);
 }
 
 .manager-info span {
-    color: var(--text-muted);
     font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--muted);
 }
 
-.brand-mark svg {
+.manager-list .btn-arcade,
+.dictionary-list .btn-arcade {
+    margin-left: auto;
+}
+
+.dictionary-manager {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.dictionary-list li {
+    justify-content: space-between;
+    font-weight: 800;
+}
+
+.dictionary-list form {
+    margin-left: auto;
+}
+
+.dictionary-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
+    border-top: 4px dashed #000;
+    padding-top: 1.25rem;
+}
+
+.dictionary-form label {
+    flex: 1 1 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.empty-state-text {
+    font-weight: 700;
+    color: var(--muted);
+}
+
+/* Game details */
+.breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 1.5rem;
+    color: #fff;
+    font-weight: 900;
+    font-size: 0.9rem;
+    text-shadow: 1px 1px 0 #000;
+}
+
+.breadcrumbs a {
+    color: #fff;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+}
+
+.breadcrumbs a:hover {
+    color: var(--m-yellow);
+}
+
+.breadcrumb-sep {
+    color: var(--m-yellow);
+}
+
+.article-card {
+    position: relative;
+    background: #fff;
+    border: 4px solid #000;
+    border-radius: 32px;
+    overflow: hidden;
+    box-shadow: 10px 10px 0 var(--m-blue);
+    margin-bottom: 3rem;
+}
+
+.game-details {
+    display: grid;
+    grid-template-columns: minmax(220px, 340px) 1fr;
+}
+
+.game-details-cover {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    border-right: 4px solid #000;
+}
+
+.game-details-cover img {
+    width: 100%;
     display: block;
+}
+
+.article-content {
+    padding: clamp(1.5rem, 5vw, 3rem);
+}
+
+.article-content h1 {
+    font-size: clamp(1.8rem, 5vw, 2.6rem);
+    font-weight: 900;
+    line-height: 1.15;
+    margin: 0 0 0.75rem;
+}
+
+.article-content p {
+    margin: 0 0 1.25em;
+    color: #1f2937;
+}
+
+.game-details-tagline {
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+.entry-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1.5rem;
+}
+
+.entry-meta-item {
+    background: #000;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 6px 12px;
+    border-radius: 999px;
+}
+
+.entry-meta-item a {
+    color: var(--m-yellow);
+    text-decoration: none;
+}
+
+.tags-list {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 4px dashed #000;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.tag {
+    background: var(--m-yellow);
+    color: #000;
+    border: 3px solid #000;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.game-details-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
+.related-section h2 {
+    font-size: clamp(1rem, 3vw, 1.4rem);
+    color: #fff;
+    text-shadow: 4px 4px 0 #000;
+    margin: 0 0 1.5rem;
+}
+
+.related-grid {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+/* Newsletter */
+.newsletter {
+    max-width: 640px;
+    margin: 3rem auto 0;
+    text-align: center;
+}
+
+.newsletter h2 {
+    font-size: 1.1rem;
+    margin: 0 0 0.75rem;
+}
+
+.newsletter p {
+    font-weight: 700;
+    margin: 0 0 1rem;
+}
+
+.newsletter-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.newsletter-form input[type="email"] {
+    flex: 1 1 220px;
+    border: 3px solid #000;
+    border-radius: 12px;
+    padding: 0.7rem 0.9rem;
+    font-weight: 700;
+}
+
+.link-button {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--m-blue);
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* Login and 404 */
+.login-panel {
+    max-width: 520px;
+    margin: 0 auto;
+}
+
+.error-404 {
+    text-align: center;
+    padding: 3rem 1.5rem;
+}
+
+.error-404 .code {
+    font-size: clamp(3rem, 10vw, 6rem);
+    color: var(--m-red);
+    text-shadow: 5px 5px 0 #000;
+    margin: 0 0 1rem;
+}
+
+.error-404 h1 {
+    font-size: clamp(1rem, 3vw, 1.6rem);
+    margin: 0 0 1rem;
+}
+
+.error-404 p {
+    font-weight: 700;
+    color: var(--muted);
+    margin: 0 0 1.5rem;
+}
+
+.error-404 .btn-arcade {
+    margin: 0 auto;
+}
+
+/* Footer */
+.site-footer {
+    margin-top: auto;
+    padding: 3rem 0;
+    background: #fff;
+    border-top: 8px solid #000;
+    position: relative;
+    z-index: 1;
+}
+
+.footer-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 2rem;
+    margin-bottom: 2rem;
+}
+
+.footer-logo {
+    box-shadow: 2px 2px 0 #000;
+    padding: 6px;
+}
+
+.footer-brand {
+    font-size: 12px;
+    letter-spacing: -1px;
+    margin: 0.75rem 0;
+}
+
+.footer-desc {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #6b7280;
+    font-style: italic;
+    max-width: 300px;
+    margin: 0 0 1rem;
+}
+
+.footer-widgets {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    flex: 1;
+}
+
+.footer-widget .widget-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin: 0 0 0.75rem;
+}
+
+.footer-nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+}
+
+.footer-nav a {
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    color: #000;
+    text-decoration: none;
+}
+
+.footer-nav a:hover {
+    color: var(--m-blue);
+}
+
+.footer-bottom {
+    border-top: 4px solid #000;
+    padding-top: 1.5rem;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: #6b7280;
+}
+
+@media (max-width: 980px) {
+    .filter-form {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .games-grid,
+    .related-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .game-details {
+        grid-template-columns: 1fr;
+    }
+    .game-details-cover {
+        border-right: none;
+        border-bottom: 4px solid #000;
+    }
+    .game-details-cover img {
+        max-width: 400px;
+    }
+}
+
+@media (max-width: 768px) {
+    .nav-toggle { display: flex; }
+    .header-inner { flex-wrap: wrap; }
+    .main-nav {
+        display: none;
+        position: absolute;
+        top: calc(100% + 10px);
+        left: 1.25rem;
+        right: 1.25rem;
+        background: #fff;
+        border: 4px solid #000;
+        border-radius: 20px;
+        box-shadow: 8px 8px 0 #000;
+        padding: 1rem;
+        z-index: 60;
+    }
+    .main-nav.open { display: block; }
+    .main-nav ul { flex-direction: column; align-items: stretch; gap: 0.25rem; }
+    .main-nav li a,
+    .nav-user,
+    .nav-logout {
+        color: var(--ink);
+        text-shadow: none;
+    }
+    .main-nav li a:hover {
+        background: var(--m-yellow);
+        color: var(--ink);
+    }
+    .brand-name { font-size: 0.9rem; }
+    .page-banner { border-radius: 32px; }
+    .footer-bottom { letter-spacing: 0.1em; line-height: 1.8; }
+}
+
+@media (max-width: 680px) {
+    .filter-form,
+    .games-grid,
+    .related-grid {
+        grid-template-columns: 1fr;
+    }
+    .page-banner {
+        padding: 1.75rem 1.25rem;
+        box-shadow: 8px 8px 0 #000;
+    }
+    .arcade-panel {
+        padding: 1.25rem;
+        box-shadow: 6px 6px 0 #000;
+    }
+    .manager-list .btn-arcade,
+    .dictionary-list .btn-arcade {
+        margin-left: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .cloud,
+    .floating {
+        animation: none;
+    }
+    .game-card,
+    .btn-arcade,
+    .page-numbers {
+        transition: none;
+    }
 }
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'bin/build-installer.sh')"
@@ -4913,6 +5901,7 @@ GROUP_ID="$(id -g)"
 export USER_ID GROUP_ID
 export HTTP_PORT="${HTTP_PORT:-$(find_free_port 8080)}"
 export DB_PORT="${DB_PORT:-$(find_free_port 5433)}"
+export MAILPIT_PORT="${MAILPIT_PORT:-$(find_free_port 8026)}"
 
 info "Tworzenie plików projektu..."
 END_OF_HEADER
@@ -4932,6 +5921,7 @@ new_secret() { python3 -c 'import secrets; print(secrets.token_hex(16))'; }
 
 set_env .env HTTP_PORT "$HTTP_PORT"
 set_env .env DB_PORT "$DB_PORT"
+set_env .env MAILPIT_PORT "$MAILPIT_PORT"
 set_env .env USER_ID "$USER_ID"
 set_env .env GROUP_ID "$GROUP_ID"
 sed -i "s|@127.0.0.1:[0-9]*/|@127.0.0.1:${DB_PORT}/|" .env
@@ -5055,6 +6045,8 @@ services:
       COMPOSER_CACHE_DIR: /tmp/.composer/cache
       COMPOSER_ALLOW_SUPERUSER: "1"
       DATABASE_URL: "postgresql://app:local_dev_password@database:5432/game_catalog?serverVersion=16&charset=utf8"
+      MAILER_DSN: "smtp://mailpit:1025"
+      DEFAULT_URI: "http://localhost:${HTTP_PORT:-8080}"
     depends_on:
       database:
         condition: service_healthy
@@ -5068,6 +6060,11 @@ services:
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - php
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8026}:8025"
 
   database:
     image: postgres:16-alpine
@@ -5125,6 +6122,7 @@ cat > 'composer.json' <<'__KONIEC_PLIKU__'
         "symfony/process": "8.2.*",
         "symfony/property-access": "8.2.*",
         "symfony/property-info": "8.2.*",
+        "symfony/rate-limiter": "8.2.*",
         "symfony/runtime": "8.2.*",
         "symfony/security-bundle": "8.2.*",
         "symfony/serializer": "8.2.*",
@@ -5134,7 +6132,6 @@ cat > 'composer.json' <<'__KONIEC_PLIKU__'
         "symfony/twig-bundle": "8.2.*",
         "symfony/uid": "8.2.*",
         "symfony/ux-react": "^3.9",
-        "symfony/ux-turbo": "^3.9",
         "symfony/validator": "8.2.*",
         "symfony/web-link": "8.2.*",
         "symfony/yaml": "8.2.*",
@@ -5219,7 +6216,7 @@ cat > 'composer.lock' <<'__KONIEC_PLIKU__'
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b66567cc8802b793c7ad0c996e153817",
+    "content-hash": "09651958b772b155d068e530ac3da032",
     "packages": [
         {
             "name": "composer/semver",
@@ -11128,6 +12125,88 @@ cat > 'composer.lock' <<'__KONIEC_PLIKU__'
             "published-time": "2026-12-30T11:11:30+00:00"
         },
         {
+            "name": "symfony/rate-limiter",
+            "version": "v8.2.3",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/symfony/rate-limiter.git",
+                "reference": "ed21df5ed8ef247cacf5bcc6227800452278bc0e"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/symfony/rate-limiter/zipball/ed21df5ed8ef247cacf5bcc6227800452278bc0e",
+                "reference": "ed21df5ed8ef247cacf5bcc6227800452278bc0e",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.4.1",
+                "symfony/options-resolver": "^7.4|^8.0"
+            },
+            "conflict": {
+                "symfony/config": "<8.2",
+                "symfony/dependency-injection": "<8.2"
+            },
+            "require-dev": {
+                "psr/cache": "^1.0|^2.0|^3.0",
+                "symfony/cache": "^7.4.8|^8.0.8",
+                "symfony/config": "^8.2",
+                "symfony/dependency-injection": "^8.2",
+                "symfony/lock": "^7.4|^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Symfony\\Component\\RateLimiter\\": ""
+                },
+                "exclude-from-classmap": [
+                    "/Tests/"
+                ]
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Wouter de Jong",
+                    "email": "wouter@wouterj.nl"
+                },
+                {
+                    "name": "Symfony Community",
+                    "homepage": "https://symfony.com/contributors"
+                }
+            ],
+            "description": "Provides a Token Bucket implementation to rate limit input and output in your application",
+            "homepage": "https://symfony.com",
+            "keywords": [
+                "limiter",
+                "rate-limiter"
+            ],
+            "support": {
+                "source": "https://github.com/symfony/rate-limiter/tree/v8.2.3"
+            },
+            "funding": [
+                {
+                    "url": "https://symfony.com/sponsor",
+                    "type": "custom"
+                },
+                {
+                    "url": "https://github.com/fabpot",
+                    "type": "github"
+                },
+                {
+                    "url": "https://github.com/nicolas-grekas",
+                    "type": "github"
+                },
+                {
+                    "url": "https://tidelift.com/funding/github/packagist/symfony/symfony",
+                    "type": "tidelift"
+                }
+            ],
+            "time": "2026-12-27T23:14:27+00:00",
+            "published-time": "2026-12-30T11:12:23+00:00"
+        },
+        {
             "name": "symfony/routing",
             "version": "v8.2.3",
             "source": {
@@ -12730,111 +13809,6 @@ cat > 'composer.lock' <<'__KONIEC_PLIKU__'
             ],
             "time": "2026-12-11T10:40:37+00:00",
             "published-time": "2026-12-11T10:41:11+00:00"
-        },
-        {
-            "name": "symfony/ux-turbo",
-            "version": "v3.9.1",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/symfony/ux-turbo.git",
-                "reference": "56c01d9a854dfbb039f73f8f78e5757eae2ae586"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/symfony/ux-turbo/zipball/56c01d9a854dfbb039f73f8f78e5757eae2ae586",
-                "reference": "56c01d9a854dfbb039f73f8f78e5757eae2ae586",
-                "shasum": ""
-            },
-            "require": {
-                "php": ">=8.4",
-                "psr/log": "^1|^2|^3",
-                "symfony/stimulus-bundle": "^2.9.1|^3.0"
-            },
-            "conflict": {
-                "symfony/flex": "<1.13",
-                "symfony/mercure": ">=0.7.0 <0.7.2"
-            },
-            "require-dev": {
-                "doctrine/doctrine-bundle": "^2.14|^3.0|^4.0",
-                "doctrine/orm": "^2.8|^3.0",
-                "phpstan/phpstan": "^2.1.17",
-                "phpunit/phpunit": "^11.1|^12.0",
-                "symfony/asset-mapper": "^7.4|^8.0",
-                "symfony/browser-kit": "^7.4|^8.0",
-                "symfony/debug-bundle": "^7.4|^8.0",
-                "symfony/expression-language": "^7.4|^8.0",
-                "symfony/form": "^7.4|^8.0",
-                "symfony/framework-bundle": "^7.4|^8.0",
-                "symfony/mercure-bundle": "^0.3.7|^0.4.1|^0.5|^0.6|^0.7",
-                "symfony/messenger": "^7.4|^8.0",
-                "symfony/property-access": "^7.4|^8.0",
-                "symfony/security-core": "^7.4|^8.0",
-                "symfony/stopwatch": "^7.4|^8.0",
-                "symfony/twig-bundle": "^7.4|^8.0",
-                "symfony/ux-twig-component": "^2.21|^3.0",
-                "symfony/web-profiler-bundle": "^7.4|^8.0",
-                "twig/html-extra": "^3.29|^4.0",
-                "twig/twig": "^3.24|^4.0"
-            },
-            "type": "symfony-bundle",
-            "extra": {
-                "thanks": {
-                    "url": "https://github.com/symfony/ux",
-                    "name": "symfony/ux"
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Symfony\\UX\\Turbo\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Kévin Dunglas",
-                    "email": "kevin@dunglas.fr"
-                },
-                {
-                    "name": "Symfony Community",
-                    "homepage": "https://symfony.com/contributors"
-                }
-            ],
-            "description": "Hotwire Turbo integration for Symfony",
-            "homepage": "https://symfony.com",
-            "keywords": [
-                "hotwire",
-                "javascript",
-                "mercure",
-                "symfony-ux",
-                "turbo",
-                "turbo-stream"
-            ],
-            "support": {
-                "source": "https://github.com/symfony/ux-turbo/tree/v3.9.1"
-            },
-            "funding": [
-                {
-                    "url": "https://symfony.com/sponsor",
-                    "type": "custom"
-                },
-                {
-                    "url": "https://github.com/fabpot",
-                    "type": "github"
-                },
-                {
-                    "url": "https://github.com/nicolas-grekas",
-                    "type": "github"
-                },
-                {
-                    "url": "https://tidelift.com/funding/github/packagist/symfony/symfony",
-                    "type": "tidelift"
-                }
-            ],
-            "time": "2026-12-16T10:24:25+00:00",
-            "published-time": "2026-12-16T10:25:04+00:00"
         },
         {
             "name": "symfony/validator",
@@ -20466,7 +21440,6 @@ return [
     Symfony\Bundle\TwigBundle\TwigBundle::class => ['all' => true],
     Symfony\Bundle\WebProfilerBundle\WebProfilerBundle::class => ['dev' => true, 'test' => true],
     Symfony\UX\StimulusBundle\StimulusBundle::class => ['all' => true],
-    Symfony\UX\Turbo\TurboBundle::class => ['all' => true],
     Twig\Extra\TwigExtraBundle\TwigExtraBundle::class => ['all' => true],
     Symfony\Bundle\SecurityBundle\SecurityBundle::class => ['all' => true],
     Symfony\Bundle\MonologBundle\MonologBundle::class => ['all' => true],
@@ -20516,6 +21489,7 @@ framework:
         stateless_token_ids:
             - authenticate
             - logout
+            - newsletter
             - switch_user
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'config/packages/debug.yaml')"
@@ -20560,6 +21534,12 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Catalog/Game/Domain/Entity'
                 prefix: 'App\Catalog\Game\Domain\Entity'
                 alias: Game
+            Newsletter:
+                is_bundle: false
+                type: attribute
+                dir: '%kernel.project_dir%/src/Newsletter/Domain/Entity'
+                prefix: 'App\Newsletter\Domain\Entity'
+                alias: Newsletter
 
 when@test:
     doctrine:
@@ -20610,6 +21590,17 @@ cat > 'config/packages/mailer.yaml' <<'__KONIEC_PLIKU__'
 # yaml-language-server: $schema=../schema.json
 mailer:
     dsn: '%env(MAILER_DSN)%'
+    # Send at once: the async transport of Messenger needs a worker, and there is none yet.
+    message_bus: false
+    envelope:
+        sender: 'newsletter@poziomjeden.pl'
+    headers:
+        From: 'Poziom Jeden <newsletter@poziomjeden.pl>'
+
+when@test:
+    mailer:
+        # The containers set MAILER_DSN to Mailpit, which tests must not fill.
+        dsn: 'null://null'
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'config/packages/messenger.yaml')"
 cat > 'config/packages/messenger.yaml' <<'__KONIEC_PLIKU__'
@@ -20716,6 +21707,15 @@ notifier:
     admin_recipients:
         - { email: admin@example.com }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'config/packages/rate_limiter.yaml')"
+cat > 'config/packages/rate_limiter.yaml' <<'__KONIEC_PLIKU__'
+# yaml-language-server: $schema=../schema.json
+rate_limiter:
+    newsletter:
+        policy: sliding_window
+        limit: 5
+        interval: '15 minutes'
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'config/packages/react.yaml')"
 cat > 'config/packages/react.yaml' <<'__KONIEC_PLIKU__'
 # yaml-language-server: $schema=../schema.json
@@ -20805,14 +21805,6 @@ twig:
 when@test:
     twig:
         strict_variables: true
-__KONIEC_PLIKU__
-mkdir -p "$(dirname 'config/packages/ux_turbo.yaml')"
-cat > 'config/packages/ux_turbo.yaml' <<'__KONIEC_PLIKU__'
-# yaml-language-server: $schema=../schema.json
-# Accept the CSRF token sent in a header, as Turbo form submissions do
-framework:
-    csrf_protection:
-        check_header: true
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'config/packages/validator.yaml')"
 cat > 'config/packages/validator.yaml' <<'__KONIEC_PLIKU__'
@@ -21072,7 +22064,6 @@ cat > 'importmap.php' <<'__KONIEC_PLIKU__'
  */
 return [
     '@hotwired/stimulus' => ['version' => '3.2.2'],
-    '@hotwired/turbo' => ['version' => '8.0.23'],
     '@symfony/stimulus-bundle' => ['path' => './vendor/symfony/stimulus-bundle/assets/dist/loader.js'],
     '@symfony/ux-react' => ['path' => './vendor/symfony/ux-react/assets/dist/loader.js'],
     'app' => ['path' => './assets/app.js', 'entrypoint' => true],
@@ -21246,6 +22237,48 @@ final class Version20261230181234 extends AbstractMigration
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'migrations/Version20261231160051.php')"
+cat > 'migrations/Version20261231160051.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Migrations;
+
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\AbstractMigration;
+
+/**
+ * Newsletter subscribers.
+ */
+final class Version20261231160051 extends AbstractMigration
+{
+    public function getDescription(): string
+    {
+        return 'Tabela zapisów na newsletter';
+    }
+
+    public function up(Schema $schema): void
+    {
+        $this->addSql(<<<'SQL'
+            CREATE TABLE newsletter_subscribers (
+                id UUID NOT NULL,
+                token VARCHAR(64) NOT NULL,
+                confirmed_at TIMESTAMP(0) WITHOUT TIME ZONE DEFAULT NULL,
+                email VARCHAR(180) NOT NULL,
+                PRIMARY KEY (id)
+            )
+        SQL);
+        $this->addSql('CREATE UNIQUE INDEX UNIQ_192349635F37A13B ON newsletter_subscribers (token)');
+        $this->addSql('CREATE UNIQUE INDEX UNIQ_19234963E7927C74 ON newsletter_subscribers (email)');
+    }
+
+    public function down(Schema $schema): void
+    {
+        $this->addSql('DROP TABLE newsletter_subscribers');
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/changes/archive/.gitkeep')"
 base64 -d > 'openspec/changes/archive/.gitkeep' <<'__KONIEC_PLIKU__'
 __KONIEC_PLIKU__
@@ -21273,15 +22306,16 @@ context: |
     zaokrąglenia, kolory akcentów #FF0000, #FFCC00, #0070FF, #00A000, #9d50bb, białe karty, przyciski
     z efektem wciśnięcia, logo z mieczykiem SVG.
   - Backend: PHP 8.4, Symfony 8.2 (na sztywno wersja 8.2.*), Doctrine ORM, migracje Doctrine, Doctrine Fixtures.
-  - Frontend: React 19 przez symfony/ux-react (komponenty w assets/react/controllers/*.js jako czyste moduły
-    ES z React.createElement, bez składni JSX i bez kompilacji Node.js), Symfony UX Turbo (Turbo Frames, Turbo Drive,
-    Turbo.visit) oraz Stimulus, AssetMapper i Importmap (paczki ładowane lokalnie z assets/vendor/, nie z CDN).
+  - Frontend: cały interfejs w React 19 przez symfony/ux-react (komponenty w assets/react/controllers/*.js jako czyste
+    moduły ES z React.createElement, bez składni JSX i bez kompilacji Node.js), AssetMapper i Importmap (paczki ładowane
+    lokalnie z assets/vendor/, nie z CDN). Stimulus służy tylko do montowania React; bez Turbo.
     Bez Node.js, bez npm/package.json/webpack/Vite.
-  - Formularze dodawania, edycji i usuwania gier działają w całości w React (fetch z FormData do endpointów JSON
-    wywołujących szyny CQRS, walidacja i błędy pól w JSON 422, CSRF, nawigacja po sukcesie przez Turbo.visit).
+  - Formularze dodawania, edycji i usuwania gier działają w React (fetch z FormData do endpointów JSON
+    wywołujących szyny CQRS, walidacja i błędy pól w JSON 422, CSRF, nawigacja po sukcesie przez window.location).
   - Architektura warstwowa w src/: Domain (encje, interfejsy repozytoriów, wyjątki domenowe), Application (komendy,
     zapytania, handlery, DTO odczytowe, porty), Infrastructure (repozytoria Doctrine, storage plików, klient Discord,
-    szyny, voterzy, fixtures), Presentation (kontrolery HTTP frontu i paneli, komendy CLI, szablony Twig).
+    szyny, voterzy, fixtures), Presentation (kontrolery HTTP frontu i paneli, komendy CLI, szablony Twig
+    osadzające React).
     Zależności skierowane do wewnątrz; Domain nie zależy od Application/Infrastructure/Presentation, a Application
     nie zależy od Infrastructure/Presentation ani od HttpFoundation.
   - CQRS na Symfony Messenger: szyna command.bus (middleware validation i doctrine_transaction) dla zmian stanu oraz
@@ -21297,7 +22331,7 @@ context: |
     (`cookieConsent`: `all` lub `rejected`) i Google Analytics ładowanym tylko po zgodzie `all` i przy poprawnym ID
     GA z konfiguracji (nigdy G-XXXXXXXXXX).
   - Baza danych: PostgreSQL 16 (baza dev `game_catalog`, baza testowa `game_catalog_test` przez dbname_suffix `_test`).
-  - Uruchamianie lokalne: wyłącznie Docker Compose (`compose.yaml` z usługami `php`, `nginx`, `database`),
+  - Uruchamianie lokalne: wyłącznie Docker Compose (`compose.yaml` z usługami `php`, `nginx`, `database`, `mailpit`),
     dodatkowo wygodne komendy w `Makefile` (`make up`, `make test`, `make fixtures` itd.).
     Wszystkie komendy PHP, Composer i bin/console uruchamiaj w kontenerze `php` (na hoście może być inna wersja PHP).
   - Instalacja od zera: samodzielny skrypt `install.sh` tworzy cały aktualny projekt z pustego katalogu.
@@ -21332,17 +22366,17 @@ Zdolność określa podział kodu na moduły Catalog, Auth i Shared, ich warstwy
 
 ### Requirement: Podział kodu na warstwy i kierunek zależności
 
-Kod SHALL być podzielony na moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth` i `src/Shared` (szyny CQRS), a każdy moduł na potrzebne mu warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. Domain MUST NOT zależeć od innych warstw ani HTTP, Application od Infrastructure, Presentation ani HTTP, Auth od Catalog, Dictionary od Game, a Shared od Auth i Catalog.
+Kod SHALL być podzielony na moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth`, `src/Newsletter` i `src/Shared` (szyny CQRS), a każdy moduł na potrzebne mu warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. Domain MUST NOT zależeć od innych warstw ani HTTP, Application od Infrastructure, Presentation ani HTTP, Auth od Catalog, Dictionary od Game, Newsletter od Auth i Catalog, a Shared od Auth, Catalog i Newsletter.
 
 #### Scenario: Test statyczny zależności warstw i modułów
 
 - **WHEN** uruchomiony zostanie test `tests/Architecture/LayerDependenciesTest.php` skanujący klauzule `use`
-- **THEN** warstwy `Domain` i `Application` każdego modułu nie odwołują się do warstw zewnętrznych ani do `HttpFoundation` i `HttpKernel`, `Auth` nie odwołuje się do `App\Catalog`, a `Shared` do `App\Auth` i `App\Catalog`.
+- **THEN** warstwy `Domain` i `Application` każdego modułu nie odwołują się do warstw zewnętrznych ani do `HttpFoundation` i `HttpKernel`, `Auth` nie odwołuje się do `App\Catalog`, `Newsletter` do `App\Auth` i `App\Catalog`, a `Shared` do `App\Auth`, `App\Catalog` i `App\Newsletter`.
 
 #### Scenario: Kod źródłowy leży w modułach
 
 - **WHEN** sprawdzona zostanie zawartość katalogu `src/`
-- **THEN** jedynymi katalogami są `Auth`, `Catalog` i `Shared`, moduł `Catalog` zawiera tylko `Game` i `Dictionary`, a encje mają przestrzenie nazw `App\Catalog\Game\Domain\Entity`, `App\Catalog\Dictionary\Domain\Entity` i `App\Auth\Domain\Entity`.
+- **THEN** jedynymi katalogami są `Auth`, `Catalog`, `Newsletter` i `Shared`, moduł `Catalog` zawiera tylko `Game` i `Dictionary`, a encje mają przestrzenie nazw `App\Catalog\Game\Domain\Entity`, `App\Catalog\Dictionary\Domain\Entity` i `App\Auth\Domain\Entity`.
 
 ### Requirement: Szyna command.bus z walidacją i transakcją
 
@@ -21437,46 +22471,46 @@ System SHALL akceptować wyłącznie klucze `featured` (Polecane), `newest` (Naj
 #### Scenario: Domyślne sortowanie polecanych
 
 - **WHEN** klient pobiera `/gry` bez parametru `sort`
-- **THEN** jako pierwsze na liście pojawiają się gry z `featured = true` posortowane od najnowszej daty premiery, a potem alfabetycznie
+- **THEN** jako pierwsze w propsach `games` pojawiają się gry z `featured = true` posortowane od najnowszej daty premiery, a potem alfabetycznie.
 
 #### Scenario: Sortowanie alfabetyczne tytułów
 
 - **WHEN** klient pobiera `/gry?sort=title`
-- **THEN** pierwszą kartą na stronie jest „Celeste”, a kolejne karty układają się alfabetycznie po tytule
+- **THEN** pierwszą kartą w propsach jest „Celeste”, a kolejne układają się alfabetycznie po tytule.
 
 #### Scenario: Sortowanie od najnowszych i od najstarszych premier
 
 - **WHEN** klient pobiera `/gry?sort=oldest`
-- **THEN** pierwszą grą jest „Terraria” (premiera 2011-05-16)
+- **THEN** pierwszą grą w propsach jest „Terraria” (premiera 2011-05-16).
 
 #### Scenario: Odrzucenie nieznanej wartości sortowania
 
 - **WHEN** klient pobiera `/gry?sort=g.title;DELETE`
-- **THEN** system stosuje sortowanie `featured`, opcja „Polecane” w `<select>` ma atrybut `selected` i strona odpowiada kodem `200`
+- **THEN** system stosuje sortowanie `featured`, props `filters.sort` ma wartość `featured`, komponent `Catalog` zaznacza opcję „Polecane” w `<select name="sort">` i strona odpowiada kodem `200`.
 
 ### Requirement: Stronicowanie po 9 gier na stronę
 
-System SHALL wyświetlać maksymalnie 9 gier na stronę (`PER_PAGE = 9`); nawigacja `.pagination` jest renderowana tylko wtedy, gdy liczba stron `pages` jest większa niż 1, a linki stron zachowują parametry `sort` zawsze oraz `q` i `type`, gdy są niepuste.
+System SHALL wyświetlać maksymalnie 9 gier na stronę (`PER_PAGE = 9`); komponent `Catalog.js` renderuje nawigację `.pagination` tylko wtedy, gdy `pageCount` jest większe niż 1, a przygotowane przez `UiProps` adresy `pages[].url` zachowują parametr `sort` zawsze oraz `q` i `type`, gdy są niepuste.
 
 #### Scenario: Pierwsza strona katalogu
 
 - **WHEN** klient pobiera `/gry` przy 12 grach
-- **THEN** strona zawiera 9 kart `.game-card`, nawigację z 2 numerami stron i nieaktywny przycisk „← Poprzednia”.
+- **THEN** propsy zawierają 9 kart, `pageCount = 2` i nieaktywny przycisk „← Poprzednia”.
 
 #### Scenario: Druga strona sortowania alfabetycznego
 
 - **WHEN** klient pobiera `/gry?sort=title&page=2` przy 12 grach w bazie
-- **THEN** strona zawiera dokładnie 3 karty `.game-card` (Stardew Valley, Terraria, Undertale) i `.page-current` z wartością `2`.
+- **THEN** propsy zawierają dokładnie 3 karty (Stardew Valley, Terraria, Undertale), `page = 2` i `pages[1].current = true`.
 
 #### Scenario: Link stronicowania przenosi aktywne filtry
 
 - **WHEN** klient pobiera stronę katalogu z parametrami `q`, `type`, `sort` i liczbą stron `pages` większą niż 1
-- **THEN** każdy link numeru strony w `.pagination` zawiera w `href` parametry `sort` oraz niepuste `q` i `type` oraz właściwy numer `page`.
+- **THEN** każdy adres w `pages[].url` zawiera parametry `sort`, niepuste `q` i `type` oraz właściwy numer `page`.
 
 #### Scenario: Stan przycisków na ostatniej stronie
 
 - **WHEN** klient pobiera `/gry?page=2` przy 12 grach
-- **THEN** przycisk „Następna →” jest wyłączonym elementem `<span>` bez odnośnika, a „← Poprzednia” jest linkiem z `rel="prev"` do strony 1.
+- **THEN** `nextUrl` jest `null` (przycisk „Następna →” nieaktywny), a `prevUrl` prowadzi do strony 1 (z parametrem `page=1`), a odnośnik ma atrybut `rel="prev"`.
 
 ### Requirement: Normalizacja numeru strony do dozwolonego zakresu
 
@@ -21485,41 +22519,41 @@ System SHALL korygować numery stron spoza zakresu: wartości mniejsze od 1 oraz
 #### Scenario: Strona ujemna lub zerowa
 
 - **WHEN** klient pobiera `/gry?page=0` lub `/gry?page=-5`
-- **THEN** serwer odpowiada kodem `200` i zwraca pierwszą stronę z 9 kartami oraz `.page-current` równym `1`.
+- **THEN** serwer odpowiada kodem `200`, propsy zawierają `page = 1` i 9 kart, a `pages[0].current = true`.
 
 #### Scenario: Strona poza zakresem
 
 - **WHEN** klient pobiera `/gry?page=999`
-- **THEN** serwer odpowiada kodem `200` i zwraca ostatnią stronę (strona 2 z 3 kartami przy 12 grach).
+- **THEN** serwer odpowiada kodem `200`, propsy zawierają ostatnią stronę (`page = 2`, 3 karty przy 12 grach).
 
 #### Scenario: Brak stronicowania gdy wyniki mieszczą się na jednej stronie
 
 - **WHEN** klient pobiera `/gry?type=platformer` (1 gra z typem Platformówka w bazie)
-- **THEN** strona pokazuje 1 kartę i nie zawiera elementu `nav.pagination`.
+- **THEN** propsy zawierają 1 kartę i `pageCount = 1`, więc komponent nie renderuje `nav.pagination`.
 
 ### Requirement: Czyszczenie filtrów i spójność chipów z sortowaniem
 
-Formularz filtrów SHALL mieć przycisk wysyłający „Filtruj” oraz warunkowy odnośnik „Wyczyść” widoczny tylko przy aktywnych filtrach (niepuste `q` lub `type`, albo `sort` inne niż `featured`); chipy typów zachowują bieżące `q` i `sort` oraz resetują numer strony do 1.
+`UiProps` SHALL przygotować `clearUrl` dla aktywnych filtrów (niepuste `q` lub `type`, albo `sort` inne niż `featured`) oraz adresy chipów zachowujące bieżące `q` i `sort` i resetujące numer strony do 1; `Catalog.js` SHALL renderować przycisk „Filtruj” i warunkowy odnośnik „Wyczyść” tylko przy aktywnych filtrach.
 
 #### Scenario: Przycisk Wyczyść przy domyślnym widoku
 
 - **WHEN** klient pobiera `/gry` bez parametrów
-- **THEN** w panelu filtrów nie ma odnośnika „Wyczyść”.
+- **THEN** props `clearUrl` jest `null` i komponent nie renderuje odnośnika „Wyczyść”.
 
 #### Scenario: Przycisk Wyczyść przy zmienionym sortowaniu
 
 - **WHEN** klient pobiera `/gry?sort=newest`
-- **THEN** w panelu filtrów pojawia się odnośnik „Wyczyść” prowadzący do `/gry`.
+- **THEN** props `clearUrl` ma wartość `/gry` i komponent renderuje odnośnik „Wyczyść” prowadzący do `/gry`.
 
 #### Scenario: Chip typu zachowuje frazę i sortowanie, ale wraca na pierwszą stronę
 
-- **WHEN** użytkownik na adresie `/gry?q=the&sort=title&page=2` klika chip typu np. „RPG”
-- **THEN** adres chipa prowadzi do `/gry` z parametrami `q=the`, `sort=title` i `type=rpg` bez parametru `page`.
+- **WHEN** użytkownik na adresie `/gry?q=the&sort=title&page=2` klika chip typu „RPG”
+- **THEN** adres `types[].url` tego chipa w propsach prowadzi do `/gry` z parametrami `q=the`, `sort=title` i `type=rpg` bez parametru `page`.
 
 #### Scenario: Chip Wszystkie usuwa typ z zachowaniem frazy i sortowania
 
 - **WHEN** użytkownik na adresie `/gry?q=the&type=rpg&sort=newest&page=2` kliknie chip „Wszystkie”
-- **THEN** odnośnik chipa „Wszystkie” prowadzi do `/gry` z parametrami `q=the` i `sort=newest` oraz bez parametrów `type` i `page`.
+- **THEN** `chipAllUrl` w propsach prowadzi do `/gry` z parametrami `q=the` i `sort=newest` oraz bez parametrów `type` i `page`.
 
 ### Requirement: Filtrowanie po typie
 
@@ -21542,28 +22576,28 @@ System SHALL filtrować listę parametrem `type` po usunięciu białych znaków 
 
 ### Requirement: Lista typów ze słownika z licznikami gier
 
-System SHALL budować listę wszystkich wartości słownika o `key = 'type'` posortowaną alfabetycznie według polskiej etykiety (bez rozróżniania wielkości liter) wraz z liczbą gier zawierających daną wartość w `types` i pokazywać ją w `<select name="type">` (opcja „Wszystkie typy” oraz format `Etykieta (liczba)`) i w pasku chipów `.type-chips` (chip „Wszystkie” oraz chipy typów).
+System SHALL budować listę wszystkich wartości słownika o `key = 'type'` posortowaną alfabetycznie według polskiej etykiety (bez rozróżniania wielkości liter) wraz z liczbą gier zawierających daną wartość w `types`; `Catalog.js` SHALL wyświetlać ją w `<select name="type">` (opcja „Wszystkie typy” oraz format `Etykieta (liczba)`) i w pasku chipów `.type-chips` (chip „Wszystkie” oraz chipy typów).
 
 #### Scenario: Liczniki na chipach odpowiadają danym z bazy
 
 - **WHEN** klient pobiera `/gry` przy domyślnych 12 grach z fixtures i 7 wartościach słownika `type`
-- **THEN** chip „Akcja” zawiera licznik `5`, chip „Roguelike” licznik `3`, a chip „Platformówka” licznik `1`, przy czym kolejność pozycji typów jest alfabetyczna według etykiet (pierwsza „Akcja”, druga „Metroidvania”, trzecia „Platformówka”).
+- **THEN** props `types` zawierają „Akcja” z licznikiem `5`, „Roguelike” z licznikiem `3` i „Platformówka” z licznikiem `1`, w kolejności alfabetycznej według etykiet.
 
 #### Scenario: Aktywny stan chipa i komunikat filtru
 
 - **WHEN** klient pobiera `/gry?type=roguelike`
-- **THEN** chip „Roguelike” ma klasę `chip-active`, a chip „Wszystkie” nie ma tej klasy
+- **THEN** komponent nadaje chipowi „Roguelike” klasę `chip-active`, a chipowi „Wszystkie” nie
 - **AND** w `.results-bar` widoczna jest etykieta aktywnego filtru „Typ: Roguelike”.
 
 #### Scenario: Select typów zawiera wszystkie wartości słownika
 
-- **WHEN** klient odczyta `<select name="type">` na stronie `/gry` po fixtures
-- **THEN** pierwsza opcja ma pustą wartość `value` i tekst „Wszystkie typy”, a pozostałe 7 opcji mają wartości ze słownika (`action`, `metroidvania` itd.) i teksty w formacie `Etykieta (liczba)`, np. `Akcja (5)`.
+- **WHEN** klient odczyta props `types` na stronie `/gry` po fixtures
+- **THEN** zawierają 7 wpisów ze słownika (`action`, `metroidvania` itd.) z etykietami i licznikami, a komponent dodaje pierwszą opcję „Wszystkie typy” z pustą wartością.
 
 #### Scenario: Chip typu aktywny dla jednego wybranego typu
 
 - **WHEN** klient pobiera `/gry?type=platformer`
-- **THEN** dokładnie jeden chip typu (chip „Platformówka”) ma klasę `chip-active` i ma atrybut `aria-current="true"` lub `aria-pressed="true"`, a `<select name="type">` ma zaznaczoną opcję `value="platformer"`.
+- **THEN** props `filters.type` ma wartość `platformer`, dokładnie jeden chip typu („Platformówka”) ma klasę `chip-active` i atrybut `aria-current="true"`, a `<select name="type">` ma zaznaczoną tę opcję.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/katalog-gier/spec.md')"
 cat > 'openspec/specs/katalog-gier/spec.md' <<'__KONIEC_PLIKU__'
@@ -21577,18 +22611,18 @@ Zdolność definiuje publiczny, dostępny pod `/gry` katalog gier twórców serw
 
 ### Requirement: Dostępność strony katalogu pod adresem /gry
 
-System SHALL udostępniać stronę katalogu pod ścieżką `/gry` dla żądań HTTP GET i odpowiadać kodem `200 OK` dokumentem HTML z atrybutem `lang="pl"` oraz ramką `<turbo-frame id="games">` zawierającą listę kart gier.
+System SHALL udostępniać stronę katalogu pod ścieżką `/gry` dla żądań HTTP GET i odpowiadać kodem `200 OK` dokumentem HTML z atrybutem `lang="pl"`, osadzającym komponent React `Catalog` z propsami zawierającymi karty pasujących gier.
 
 #### Scenario: Wejście bezpośrednio na katalog
 
 - **WHEN** klient wysyła żądanie `GET /gry`
-- **THEN** serwer odpowiada kodem `200` i stroną HTML z elementem `turbo-frame#games`
-- **AND** wewnątrz ramki znajdują się karty `.game-card` pasujące do bieżących filtrów
+- **THEN** serwer odpowiada kodem `200`, stroną HTML z `div#app` i atrybutem `data-symfony--ux-react--react-component-value="Catalog"`
+- **AND** propsy komponentu zawierają 9 kart gier (pierwsza strona po 9) oraz `total` równe `12`.
 
 #### Scenario: Wejście z filtrem w parametrach zapytania
 
 - **WHEN** klient wysyła żądanie `GET /gry?q=Celeste`
-- **THEN** serwer odpowiada kodem `200` z wynikami ograniczonymi do pasującej gry wewnątrz `turbo-frame#games`
+- **THEN** propsy komponentu `Catalog` zawierają wyłącznie kartę gry „Celeste” i `total` równe `1`.
 
 ### Requirement: Przekierowanie strony głównej do katalogu
 
@@ -21598,11 +22632,64 @@ System SHALL przekierowywać żądanie `GET /` do ścieżki `/gry` za pomocą od
 
 - **WHEN** klient wysyła żądanie `GET /`
 - **THEN** serwer odpowiada kodem przekierowania `302`
-- **AND** nagłówek `Location` ma wartość `/gry`
+- **AND** nagłówek `Location` ma wartość `/gry`.
 
-### Requirement: Stały nagłówek, nawigacja i stopka serwisu
+### Requirement: Prezentacja karty pojedynczej gry
 
-Każda pełna strona SHALL zawierać nagłówek z logo „Poziom Jeden” linkującym do `/` (zawierającym mieczyk SVG), nawigację z odnośnikami „Katalog gier” (`/gry`) oraz „Premiery” (`/gry?sort=newest`), odnośniki uwierzytelniania i paneli zależne od roli („Zaloguj się” `/login` dla gościa, „Moje gry” `/panel` dla zalogowanych, „Panel admina” `/admin` dla `ROLE_ADMIN`, formularz POST wylogowania) oraz stopkę z marką Poziom Jeden i informacją o stosie technologicznym.
+Komponent `Catalog.js` SHALL renderować każdą kartę `.game-card` z okładką (`coverUrl`, opis alternatywny, `width="400"` `height="560"`), typami jako odznakami `.type-pill` z polskimi etykietami (`typeLabels`), rokiem premiery, tytułem w `h2`, nazwą twórcy i zajawką, a dla gier polecanych odznaką `.badge-featured` „★ Polecane”.
+
+#### Scenario: Karta gry polecanej
+
+- **WHEN** propsy katalogu zawierają grę z `featured = true` (np. Hollow Knight)
+- **THEN** komponent renderuje element `.badge-featured` z tekstem „★ Polecane” oraz okładkę, odznaki typów, rok premiery, tytuł, twórcę i zajawkę.
+
+#### Scenario: Karta gry niepolecanej
+
+- **WHEN** propsy katalogu zawierają grę z `featured = false` (np. Undertale)
+- **THEN** komponent nie renderuje elementu `.badge-featured`, a pozostałe pola karty są wyświetlane.
+
+#### Scenario: Karta gry z wieloma typami pokazuje wszystkie typy
+
+- **WHEN** propsy katalogu zawierają Hollow Knight z `typeLabels` równym `["Metroidvania", "Akcja"]`
+- **THEN** karta renderuje obie odznaki `.type-pill` z tekstami „Metroidvania” i „Akcja”.
+
+### Requirement: Pasek podsumowania liczby wyników po polsku
+
+Komponent `Catalog.js` SHALL wyświetlać w `.results-count` liczbę wszystkich pasujących gier z poprawną odmianą słowa „gra” (`grę` dla 1, `gry` dla 2–4 poza 12–14, `gier` w pozostałych przypadkach) oraz komunikat „Brak gier spełniających kryteria”, gdy `total` wynosi zero.
+
+#### Scenario: Pełny katalog bez filtrów
+
+- **WHEN** klient pobiera `/gry` przy 12 grach w bazie
+- **THEN** propsy zawierają `total = 12`, a komponent wyświetla formę „gier”.
+
+#### Scenario: Dokładnie jedna pasująca gra
+
+- **WHEN** klient pobiera `/gry?q=Celeste`
+- **THEN** propsy zawierają `total = 1`, a komponent wyświetla formę „grę”.
+
+#### Scenario: Brak pasujących wyników
+
+- **WHEN** klient pobiera `/gry?q=nieistniejacytytulxyz`
+- **THEN** propsy zawierają `total = 0`, a komponent wyświetla tekst „Brak gier spełniających kryteria”.
+
+### Requirement: Komunikat i akcja dla pustego wyniku wyszukiwania
+
+Gdy `total` wynosi `0`, komponent `Catalog.js` SHALL wyświetlić blok `.empty-state` z nagłówkiem „Nie znaleźliśmy takiej gry”, podpowiedzią i przyciskiem „Pokaż wszystkie gry” prowadzącym do `/gry` bez parametrów, zamiast pustej siatki kart.
+
+#### Scenario: Wyświetlenie pustego stanu i powrót do pełnej listy
+
+- **WHEN** klient pobiera `/gry?type=nieistniejacy-typ`
+- **THEN** propsy zawierają pustą listę `games`, a komponent renderuje `.empty-state` bez kart `.game-card`
+- **AND** odnośnik „Pokaż wszystkie gry” prowadzi do `/gry`.
+
+#### Scenario: Brak stronicowania przy pustym wyniku
+
+- **WHEN** wyszukiwanie nie zwraca żadnej gry
+- **THEN** komponent nie renderuje elementu `nav.pagination`.
+
+### Requirement: Nagłówek, nawigacja i stopka w komponencie Layout
+
+Komponent `Layout.js` SHALL renderować chmurki, skip-link do `#primary`, nagłówek z logo „Poziom Jeden” linkującym do `/` (zawierającym mieczyk SVG), nawigację „Katalog gier” (`/gry`) i „Premiery” (`/gry?sort=newest`), odnośniki uwierzytelniania zależne od roli oraz stopkę z marką i informacją o stosie technologicznym; propsy nagłówka SHALL być przekazywane przez `UiProps`.
 
 #### Scenario: Nawigacja do najnowszych premier z nagłówka
 
@@ -21617,76 +22704,21 @@ Każda pełna strona SHALL zawierać nagłówek z logo „Poziom Jeden” linkuj
 #### Scenario: Odnośniki uwierzytelniania i paneli zależne od roli
 
 - **WHEN** stronę otworzy kolejno gość, zalogowany użytkownik z `ROLE_USER` oraz użytkownik z `ROLE_ADMIN`
-- **THEN** gość widzi w nagłówku odnośnik „Zaloguj się” do `/login`, zalogowany `ROLE_USER` widzi „Moje gry” (`/panel`) i formularz wylogowania, a `ROLE_ADMIN` dodatkowo odnośnik „Panel admina” do `/admin`.
+- **THEN** propsy `Layout` dla gościa zawierają `loginUrl` `/login`, dla użytkownika `panelUrl` `/panel` i `logoutUrl` `/logout`, a dla administratora dodatkowo `adminUrl` `/admin` oraz `isAdmin = true`.
 
 #### Scenario: Logo zawiera mieczyk SVG
 
-- **WHEN** klient odczyta nagłówek dowolnej strony
-- **THEN** wewnątrz odnośnika logo znajduje się element `svg` oraz tekst „Poziom Jeden”.
+- **WHEN** odczytane zostanie źródło `assets/react/controllers/Layout.js`
+- **THEN** w ramce logo znajduje się element `svg` z ikoną mieczyka oraz tekst „Poziom Jeden”.
 
-### Requirement: Prezentacja karty pojedynczej gry
+### Requirement: Linki z karty prowadzą do pełnej strony szczegółów
 
-Każda karta `.game-card` SHALL wyświetlać okładkę (`asset(game.coverImage)` z opisem alternatywnym i wymiarami `width="400"` `height="560"`), typy gry jako odznaki `.type-pill` z polskimi etykietami, rok premiery, tytuł w nagłówku `h2`, nazwę twórcy oraz zajawkę (`tagline`), a dla gier polecanych także odznakę `.badge-featured` „★ Polecane”.
-
-#### Scenario: Karta gry polecanej
-
-- **WHEN** katalog wyświetla kartę gry z flagą `featured = true` (np. Hollow Knight)
-- **THEN** karta zawiera element `.badge-featured` z tekstem „★ Polecane”
-- **AND** pokazuje okładkę, odznaki typów `.type-pill`, rok premiery, tytuł, twórcę i zajawkę.
-
-#### Scenario: Karta gry niepolecanej
-
-- **WHEN** katalog wyświetla kartę gry z flagą `featured = false` (np. Undertale)
-- **THEN** karta nie zawiera elementu `.badge-featured`
-- **AND** nadal zawiera okładkę, odznaki typów `.type-pill`, rok premiery, tytuł, twórcę i zajawkę.
-
-#### Scenario: Karta gry z wieloma typami pokazuje wszystkie typy
-
-- **WHEN** katalog wyświetla kartę Hollow Knight z `types` równym `["metroidvania", "action"]`
-- **THEN** karta zawiera co najmniej dwie odznaki `.type-pill` z tekstami „Metroidvania” i „Akcja”.
-
-### Requirement: Linki z karty prowadzą do pełnej strony szczegółów poza ramką
-
-Wszystkie odnośniki na karcie prowadzące do `/gry/{slug}` (okładka, tytuł oraz przycisk „Zobacz szczegóły”) SHALL mieć atrybut `data-turbo-frame="_top"`, aby przejście odbywało się na pełną stronę szczegółów.
+Wszystkie odnośniki na karcie prowadzące do `/gry/{slug}` (okładka, tytuł oraz przycisk „Zobacz szczegóły”) SHALL korzystać z `game.detailUrl` z propsów i być zwykłymi odnośnikami `<a href>` bez atrybutów Turbo.
 
 #### Scenario: Kliknięcie tytułu gry w karcie
 
-- **WHEN** użytkownik z aktywnym Turbo kliknie tytuł gry na karcie
-- **THEN** link ma `data-turbo-frame="_top"`, więc przeglądarka ładuje pełny dokument `/gry/{slug}` poza ramką `games`
-
-### Requirement: Pasek podsumowania liczby wyników po polsku
-
-System SHALL wyświetlać w `.results-count` liczbę wszystkich pasujących gier (nie tylko bieżącej strony) z poprawną odmianą słowa „gra” (`grę` dla 1, `gry` dla 2–4 poza 12–14, `gier` w pozostałych przypadkach) oraz komunikat „Brak gier spełniających kryteria”, gdy liczba wynosi zero.
-
-#### Scenario: Pełny katalog bez filtrów
-
-- **WHEN** klient pobiera `/gry` przy 12 grach w bazie
-- **THEN** wskaźnik liczby wyników pokazuje `12` z formą „gier”
-
-#### Scenario: Dokładnie jedna pasująca gra
-
-- **WHEN** klient pobiera `/gry?q=Celeste`
-- **THEN** wskaźnik liczby wyników pokazuje `1` z formą „grę”
-
-#### Scenario: Brak pasujących wyników
-
-- **WHEN** klient pobiera `/gry?q=nieistniejacytytulxyz`
-- **THEN** pasek wyników zawiera tekst „Brak gier spełniających kryteria”
-
-### Requirement: Komunikat i akcja dla pustego wyniku wyszukiwania
-
-Gdy liczba pasujących gier wynosi `0`, system SHALL wyświetlić blok `.empty-state` z nagłówkiem „Nie znaleźliśmy takiej gry”, podpowiedzią i przyciskiem „Pokaż wszystkie gry” prowadzącym do `/gry` bez parametrów, zamiast pustej siatki kart.
-
-#### Scenario: Wyświetlenie pustego stanu i powrót do pełnej listy
-
-- **WHEN** klient pobiera `/gry?type=nieistniejacy-typ`
-- **THEN** strona zawiera `.empty-state` i nie zawiera żadnej karty `.game-card`
-- **AND** link „Pokaż wszystkie gry” prowadzi do `/gry`, które zwraca pełną pierwszą stronę katalogu.
-
-#### Scenario: Brak stronicowania przy pustym wyniku
-
-- **WHEN** wyszukiwanie nie zwraca żadnej gry
-- **THEN** sekcja `<nav class="pagination">` nie jest renderowana na stronie.
+- **WHEN** użytkownik kliknie tytuł gry na karcie
+- **THEN** przeglądarka ładuje pełny dokument `/gry/{slug}` z komponentem `GameDetails`.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/model-i-dane-gier/spec.md')"
 cat > 'openspec/specs/model-i-dane-gier/spec.md' <<'__KONIEC_PLIKU__'
@@ -21803,6 +22835,96 @@ Projekt SHALL zawierać testy w `tests/` (w tym `tests/Controller/GameController
 - **WHEN** w kontenerze PHP uruchomione zostanie `php bin/phpunit` przy przygotowanej bazie testowej
 - **THEN** wszystkie testy kończą się wynikiem OK bez błędów i bez testów pominiętych (linia podsumowania `OK (N tests, M assertions)` z `N > 5`).
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'openspec/specs/newsletter/spec.md')"
+cat > 'openspec/specs/newsletter/spec.md' <<'__KONIEC_PLIKU__'
+# newsletter Specification
+
+## Purpose
+
+Zdolność określa zapis na newsletter z potwierdzeniem mailowym i wypis z niego: formularz na każdej stronie, wiadomości z odnośnikami oraz ochronę przed nadużyciami.
+
+## Requirements
+
+### Requirement: Formularz newslettera na każdej stronie
+
+System SHALL wyświetlać nad stopką każdej strony formularz z polem e-mail, przyciskiem zapisu i możliwością przełączenia na wypis. Wynik SHALL pojawiać się w formularzu bez przeładowania strony.
+
+#### Scenario: Gość widzi formularz
+
+- **WHEN** gość otwiera `/gry`
+- **THEN** nad stopką widzi formularz „Newsletter” z przyciskami „Zapisz mnie” i „Chcę się wypisać”.
+
+#### Scenario: Niepoprawny adres
+
+- **WHEN** klient wyśle `POST /newsletter` z adresem `abc`
+- **THEN** serwer odpowiada `422` z komunikatem błędu pola `email` i nie wysyła wiadomości.
+
+### Requirement: Zapis z potwierdzeniem mailowym
+
+`POST /newsletter` SHALL zapisać adres (małymi literami) jako niepotwierdzony i wysłać wiadomość z odnośnikiem potwierdzenia. Odpowiedź SHALL być taka sama dla adresu nowego, niepotwierdzonego i potwierdzonego.
+
+#### Scenario: Nowy adres
+
+- **WHEN** klient wyśle nowy adres z ważnym tokenem CSRF
+- **THEN** powstaje niepotwierdzony zapis i wychodzi jedna wiadomość z odnośnikiem `/newsletter/potwierdz/{token}`.
+
+#### Scenario: Adres już potwierdzony
+
+- **WHEN** klient wyśle adres, który jest potwierdzony
+- **THEN** odpowiedź jest taka sama, drugi zapis nie powstaje, a wiadomość zawiera odnośnik wypisu.
+
+### Requirement: Potwierdzenie zapisu
+
+Otwarcie odnośnika potwierdzenia SHALL pokazać przycisk i niczego nie zmieniać. Dopiero `POST` SHALL potwierdzić zapis i wysłać wiadomość powitalną z odnośnikiem wypisu.
+
+#### Scenario: Potwierdzenie przyciskiem
+
+- **WHEN** odbiorca otworzy odnośnik i naciśnie „Potwierdzam zapis”
+- **THEN** zapis jest potwierdzony i wychodzi wiadomość powitalna.
+
+#### Scenario: Nieznany token
+
+- **WHEN** klient otwiera odnośnik z nieznanym tokenem
+- **THEN** serwer odpowiada `404`.
+
+### Requirement: Wypis z newslettera
+
+System SHALL wysyłać odnośnik wypisu na żądanie z formularza tylko adresom z listy, z identyczną odpowiedzią dla pozostałych. `POST` na `/newsletter/wypisz/{token}` SHALL usunąć adres z bazy.
+
+#### Scenario: Prośba o wypis
+
+- **WHEN** klient wyśle `POST /newsletter/wypisz` z adresem z listy
+- **THEN** wychodzi wiadomość z odnośnikiem `/newsletter/wypisz/{token}`.
+
+#### Scenario: Prośba dla nieznanego adresu
+
+- **WHEN** klient wyśle adres spoza listy
+- **THEN** odpowiedź jest taka sama i nie wychodzi żadna wiadomość.
+
+#### Scenario: Wypis przyciskiem
+
+- **WHEN** odbiorca otworzy odnośnik wypisu i naciśnie „Wypisz mnie”
+- **THEN** rekord zostaje usunięty, a sam adres można zapisać ponownie.
+
+### Requirement: Ochrona przed nadużyciami
+
+Formularze newslettera SHALL wymagać tokenu CSRF, a `POST /newsletter` i `POST /newsletter/wypisz` SHALL przyjmować najwyżej 5 żądań na 15 minut z jednego adresu IP. Odnośniki w wiadomościach MUST pochodzić z `DEFAULT_URI`.
+
+#### Scenario: Przekroczony limit
+
+- **WHEN** klient wyśle szóste żądanie zapisu w ciągu 15 minut
+- **THEN** serwer odpowiada `429` i nie wysyła wiadomości.
+
+#### Scenario: Zły token CSRF
+
+- **WHEN** żądanie ma nieprawidłowy `_csrf_token`
+- **THEN** serwer odpowiada `403`.
+
+#### Scenario: Podrobiony nagłówek Host
+
+- **WHEN** żądanie zapisu ma nagłówek `Host: evil.example`
+- **THEN** odnośnik w wiadomości nadal zaczyna się od `DEFAULT_URI`.
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/panel-admina-i-formularze-react/spec.md')"
 cat > 'openspec/specs/panel-admina-i-formularze-react/spec.md' <<'__KONIEC_PLIKU__'
 # panel-admina-i-formularze-react Specification
@@ -21815,22 +22937,22 @@ Zdolność określa działanie panelu twórcy i panelu administratora z formular
 
 ### Requirement: Panel twórcy i panel administratora montujące komponenty React
 
-System SHALL udostępniać stronę `/panel` (dla zalogowanego użytkownika z listą jego gier) oraz `/admin` (dla `ROLE_ADMIN` z listą wszystkich gier i zarządzaniem słownikiem). Strony te oraz formularze `/panel/gry/nowa` i `/panel/gry/{id}/edycja` SHALL montować komponenty React `GamesManager` i `GameForm` z `assets/react/controllers/` przez funkcję Twig `react_component()` z przekazaniem propsów danych początkowych, typów ze słownika i tokenu CSRF.
+System SHALL udostępniać stronę `/panel` (dla zalogowanego użytkownika z listą jego gier) oraz `/admin` (dla `ROLE_ADMIN` z listą wszystkich gier i słownikiem typów). Strony te oraz formularze `/panel/gry/nowa` i `/panel/gry/{id}/edycja` SHALL osadzać komponenty React `Panel`, `Admin`, `GamesManager`, `GameForm` i `DictionaryManager` przez `react_component()` w `templates/app.html.twig` z propsami danych początkowych, typów ze słownika i tokenu CSRF.
 
 #### Scenario: Panel twórcy pokazuje wyłącznie jego gry w komponencie
 
 - **WHEN** zalogowany `dev@poziomjeden.pl` otwiera `/panel`
-- **THEN** strona zwraca `200` i zawiera kontener `.react-games-manager` z atrybutami `react_component` dla `GamesManager`, którego propsy zawierają 4 gry tego użytkownika i nie zawierają tytułów gier innych właścicieli.
+- **THEN** strona zwraca `200` z `react-component-value="Panel"`, a props zawierają 4 gry tego użytkownika i nie zawierają tytułów gier innych właścicieli.
 
 #### Scenario: Administrator widzi wszystkie gry w panelu admina
 
 - **WHEN** zalogowany administrator otwiera `/admin`
-- **THEN** strona zwraca `200`, propsy kontenera `.react-games-manager` zawierają wszystkie 12 gier z fixtures i informację o uprawnieniach administratora, a obok renderowany jest słownik typów.
+- **THEN** strona zwraca `200` z `react-component-value="Admin"`, props `games` zawierają wszystkie 12 gier z fixtures, `isAdmin = true` oraz `entries` ze słownika typów.
 
 #### Scenario: Formularz nowej gry i edycji montuje GameForm
 
 - **WHEN** właściciel otwiera `/panel/gry/nowa` lub `/panel/gry/{id}/edycja` dla własnej gry
-- **THEN** strona zwraca `200` i zawiera kontener `.react-game-form` z propsami komponentu `GameForm` obejmującymi słownik typów oraz `csrfToken`.
+- **THEN** strona zwraca `200` z `react-component-value="GameForm"` i propsami obejmującymi słownik typów, `csrfToken`, `heading` (nagłówek formularza) oraz `backUrl`.
 
 #### Scenario: Brak dostępu do formularza edycji cudzej gry
 
@@ -21839,12 +22961,12 @@ System SHALL udostępniać stronę `/panel` (dla zalogowanego użytkownika z lis
 
 ### Requirement: Komponenty React w czystym ES bez JSX i bez Node.js
 
-Pliki `assets/react/controllers/GameForm.js` i `assets/react/controllers/GamesManager.js` SHALL być czystymi modułami ES eksportującymi domyślnie funkcję komponentu i używającymi wyłącznie wywołań `React.createElement` (bez składni JSX). Komponenty SHALL być pobierane lokalnie przez importmapę (`react`, `react-dom/client`, `@symfony/ux-react`) bez zapytań do publicznych CDN i bez wymogu `package.json` ani `node_modules`.
+Wszystkie pliki w `assets/react/controllers/` SHALL być czystymi modułami ES eksportującymi domyślnie funkcję komponentu i używającymi wyłącznie wywołań `React.createElement` (bez składni JSX) oraz nie mogą importować `@hotwired/turbo`. Komponenty SHALL być pobierane lokalnie przez importmapę (`react`, `react-dom/client`, `@symfony/ux-react`) bez zapytań do publicznych CDN i bez `package.json` ani `node_modules`.
 
 #### Scenario: Kod źródłowy komponentów nie zawiera JSX ani plików JSX
 
 - **WHEN** przeczytane zostaną pliki w `assets/react/controllers/`
-- **THEN** w katalogu istnieją wyłącznie pliki `.js`, komponenty zawierają `React.createElement` i `export default`, nie zawierają składni JSX (np. zwracanych literałów `<div>` w kodzie JS) i plik `Hello.jsx` nie istnieje.
+- **THEN** w katalogu istnieją wyłącznie pliki `.js`, komponenty zawierają `React.createElement` i `export default`, nie zawierają składni JSX ani importu Turbo.
 
 #### Scenario: Brak Node.js w projekcie
 
@@ -21856,28 +22978,9 @@ Pliki `assets/react/controllers/GameForm.js` i `assets/react/controllers/GamesMa
 - **WHEN** przeglądarka z włączonym JavaScriptem otworzy `/panel` po zalogowaniu oraz `/admin` po zalogowaniu jako administrator
 - **THEN** komponent React renderuje listę gier i kontrolki formularza, a w konsoli przeglądarki nie występują nieobsłużone błędy wykonania.
 
-### Requirement: Formularz dodawania i edycji gry w React z wysyłką fetch FormData
-
-`GameForm` SHALL zawierać pola tytułu, sluga, zajawki, opisu, twórcy, wielu typów (wybór wartości ze słownika `type`), tagów, daty premiery, opcjonalnego adresu sklepu, flagi polecanej oraz pliku okładki (`input[type="file"]` z `name="coverImage"`). Wysyłka SHALL odbywać się przez `fetch` z `FormData` zawierającym `_csrf_token` do endpointu tworzenia lub edycji, z zablokowaniem ponownej wysyłki na czas trwania żądania.
-
-#### Scenario: Pomyślne dodanie gry przekierowuje przez Turbo
-
-- **WHEN** użytkownik wypełni wymagane pola i wyśle formularz, a serwer odpowie `201` z JSON zawierającym `redirect`
-- **THEN** komponent wywołuje `Turbo.visit` z adresem z pola `redirect`.
-
-#### Scenario: Błędy walidacji wyświetlane przy polach
-
-- **WHEN** serwer odpowie kodem `422` z JSON zawierającym `errors` dla pól `title` i `types`
-- **THEN** formularz nie wywołuje nawigacji, wyświetla komunikaty błędów przy polach `title` i `types` i ustawia im `aria-invalid="true"`, a dotychczas wpisane wartości pól pozostają zachowane.
-
-#### Scenario: Wysyłka pliku okładki w FormData
-
-- **WHEN** użytkownik wybierze plik graficzny w polu `coverImage` i wyśle formularz
-- **THEN** żądanie `fetch` wysyła plik pod kluczem `coverImage` w obiekcie `FormData` bez ręcznego ustawiania nagłówka `Content-Type`, a zapisana gra otrzymuje ścieżkę zapisanego pliku.
-
 ### Requirement: Usuwanie gry w React z potwierdzeniem
 
-`GamesManager` SHALL wyświetlać przy każdej grze przycisk „Usuń” (oraz odnośnik lub przycisk „Edytuj”) dla gier, które użytkownik może usuwać. Kliknięcie „Usuń” SHALL wymagać potwierdzenia przez `window.confirm`; po potwierdzeniu komponent wysyła `fetch` z `FormData` z `_csrf_token` do `/panel/api/gry/{id}/usun`, po sukcesie odświeża widok przez `Turbo.visit` z adresem `redirect` lub ponownym pobraniem listy, a przy błędzie wyświetla komunikat bez usuwania pozycji.
+`GamesManager` SHALL wyświetlać przy każdej grze przycisk „Usuń” oraz odnośnik „Edytuj”. Kliknięcie „Usuń” SHALL wymagać potwierdzenia przez `window.confirm`; po potwierdzeniu komponent wysyła `fetch` z `FormData` z `_csrf_token` do `/panel/api/gry/{id}/usun`, po sukcesie odświeża widok przez `window.location.reload()`, a przy błędzie wyświetla komunikat bez usuwania pozycji.
 
 #### Scenario: Anulowanie potwierdzenia nie wysyła żądania
 
@@ -21887,12 +22990,12 @@ Pliki `assets/react/controllers/GameForm.js` i `assets/react/controllers/GamesMa
 #### Scenario: Potwierdzenie usuwa grę i odświeża widok
 
 - **WHEN** użytkownik potwierdzi usunięcie własnej gry w dialogu `window.confirm` (`true`)
-- **THEN** komponent wysyła żądanie z tokenem CSRF do endpointu usuwania tej gry, po sukcesie wykonuje przejście `Turbo.visit` lub ponowne pobranie listy, a gra znika z bazy danych.
+- **THEN** komponent wysyła żądanie z tokenem CSRF do endpointu usuwania tej gry, po sukcesie przeładowuje stronę, a gra znika z bazy danych.
 
 #### Scenario: Błąd usuwania wyświetla komunikat
 
 - **WHEN** serwer odpowie kodem `403` lub `422` na żądanie usunięcia
-- **THEN** komponent wyświetla komunikat błędu, a gra pozostaje w bazie i na liście w komponencie.
+- **THEN** komponent wyświetla komunikat błędu, a gra pozostaje w bazie i na liście.
 
 ### Requirement: Endpointy JSON CRUD gier oparte na szynach CQRS
 
@@ -21960,6 +23063,39 @@ Przesłany plik okładki SHALL być sprawdzany pod kątem obrazu (rozszerzenia `
 
 - **WHEN** gra z okładką zapisaną w `uploads/covers/` zostanie usunięta lub otrzyma nową okładkę
 - **THEN** poprzedni plik z `public/uploads/covers/` zostaje usunięty z dysku.
+
+### Requirement: Formularz gry w React z wysyłką fetch FormData
+
+`GameForm` SHALL zawierać pola tytułu, sluga, zajawki, opisu, twórcy, wielu typów, tagów, daty premiery, opcjonalnego adresu sklepu, flagi polecanej oraz pliku okładki. Wysyłka SHALL odbywać się przez `fetch` z `FormData` zawierającym `_csrf_token` do endpointu tworzenia lub edycji, z zablokowaniem ponownej wysyłki na czas trwania żądania; po sukcesie komponent przenosi przeglądarkę przez `window.location.assign(result.redirect)`.
+
+#### Scenario: Pomyślne dodanie gry przekierowuje na stronę gry
+
+- **WHEN** użytkownik wyśle poprawny formularz, a serwer odpowie `201` z JSON zawierającym `redirect`
+- **THEN** komponent wywołuje `window.location.assign(result.redirect)`.
+
+#### Scenario: Błędy walidacji wyświetlane przy polach
+
+- **WHEN** serwer odpowie kodem `422` z JSON zawierającym `errors` dla pól `title` i `types`
+- **THEN** formularz nie wykonuje nawigacji, wyświetla komunikaty błędów przy polach `title` i `types`, ustawia `aria-invalid="true"` i zachowuje wpisane wartości.
+
+#### Scenario: Wysyłka pliku okładki w FormData
+
+- **WHEN** użytkownik wybierze plik graficzny w polu `coverImage` i wyśle formularz
+- **THEN** żądanie `fetch` wysyła plik pod kluczem `coverImage` w obiekcie `FormData` bez ręcznego ustawiania nagłówka `Content-Type`.
+
+### Requirement: Słownik typów w komponencie React
+
+Komponent `DictionaryManager.js` SHALL renderować listę wpisów słownika `.dictionary-list` (etykieta i wartość w formacie `Etykieta (wartość)`) z formularzami usuwania `POST /admin/slownik/{id}/usun` oraz formularz dodawania `POST /admin/slownik` z polem `value` i ukrytym tokenem `dictionary`; komunikaty flash z propsów SHALL być wyświetlane w `.flash`.
+
+#### Scenario: Dodanie i usunięcie wartości słownika
+
+- **WHEN** administrator wyśle formularz „Dodaj typ” lub formularz usunięcia wpisu z poprawnym tokenem CSRF
+- **THEN** serwer wykonuje komendę na `command.bus`, przekierowuje do `/admin`, a propsy `Admin` zawierają zaktualizowaną listę `entries` i komunikat flash.
+
+#### Scenario: Błędny token CSRF w słowniku
+
+- **WHEN** żądanie dodania lub usunięcia wpisu słownika ma nieprawidłowy `_csrf_token`
+- **THEN** serwer odpowiada kodem `403` i nie zmienia zawartości tabeli `dictionary_entries`.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/slownik-i-typy-gier/spec.md')"
 cat > 'openspec/specs/slownik-i-typy-gier/spec.md' <<'__KONIEC_PLIKU__'
@@ -22006,27 +23142,27 @@ System SHALL przechowywać słownik w tabeli `dictionary_entries` jako encje `Ap
 
 ### Requirement: Zarządzanie wartościami typu w panelu administratora
 
-Administrator (`ROLE_ADMIN`) SHALL widzieć w `/admin` listę wpisów słownika oraz móc dodawać i usuwać wartości dla klucza `type` przez formularze `POST /admin/slownik` i `POST /admin/slownik/{id}/usun` chronione tokenem CSRF i wywołujące komendy na `command.bus`. System nie może dopuścić do duplikatu pary `(key, value)` ani usunąć wartości `type` używanej przez co najmniej jedną grę.
+Administrator (`ROLE_ADMIN`) SHALL widzieć w `/admin` komponent React `DictionaryManager` z listą wpisów słownika oraz formularzami dodawania i usuwania wartości dla klucza `type` (`POST /admin/slownik`, `POST /admin/slownik/{id}/usun`) chronionymi tokenem CSRF i wywołującymi komendy na `command.bus`. System nie może dopuścić do duplikatu pary `(key, value)` ani usunąć wartości `type` używanej przez co najmniej jedną grę.
 
 #### Scenario: Dodanie nowej wartości typu
 
-- **WHEN** administrator wyśle `POST /admin/slownik` z `key = type`, `value = survival` i ważnym `_csrf_token`
-- **THEN** wpis zostanie zapisany w `dictionary_entries`, nowy typ będzie akceptowany przy tworzeniu gry i pojawi się na liście słownika w `/admin`.
+- **WHEN** administrator wyśle `POST /admin/slownik` z `value = survival` i ważnym `_csrf_token`
+- **THEN** wpis zostanie zapisany w `dictionary_entries`, nowy typ będzie akceptowany przy tworzeniu gry i pojawi się w propsach `entries` komponentu `DictionaryManager`.
 
 #### Scenario: Odrzucenie duplikatu wpisu słownika
 
 - **WHEN** administrator wyśle wartość `action`, która już istnieje dla klucza `type`, przez `POST /admin/slownik`
-- **THEN** w tabeli nadal występuje tylko jeden taki wpis, a administrator otrzymuje komunikat o duplikacie wartości.
+- **THEN** w tabeli nadal występuje tylko jeden taki wpis, a administrator otrzymuje komunikat o duplikacie wartości w propsach `flashes`.
 
 #### Scenario: Blokada usunięcia typu używanego przez gry
 
 - **WHEN** administrator wyśle żądanie `POST /admin/slownik/{id}/usun` z ważnym tokenem dla wartości `roguelike` używanej przez gry
-- **THEN** wpis pozostaje w słowniku, a po przekierowaniu strona pokazuje komunikat informujący, że wartość jest używana w grach.
+- **THEN** wpis pozostaje w słowniku, a po przekierowaniu propsy `flashes` zawierają komunikat informujący, że wartość jest używana w grach.
 
 #### Scenario: Usunięcie wolnej wartości słownika
 
 - **WHEN** administrator wyśle `POST /admin/slownik/{id}/usun` z ważnym tokenem dla wpisu `survival`, którego nie używa żadna gra
-- **THEN** wpis zostaje usunięty z tabeli `dictionary_entries`.
+- **THEN** wpis zostaje usunięty z tabeli `dictionary_entries` i nie pojawia się w propsach `entries`.
 
 #### Scenario: Brak tokenu CSRF w zmianie słownika
 
@@ -22056,20 +23192,6 @@ cat > 'openspec/specs/srodowisko-docker-i-instalator/spec.md' <<'__KONIEC_PLIKU_
 Zdolność opisuje lokalne środowisko uruchomieniowe oparte wyłącznie na Docker Compose (PHP 8.4-FPM, Nginx, PostgreSQL 16), wygodę obsługi przez `Makefile` oraz równoważne komendy `docker compose`, samodzielny instalator `install.sh` działający z pustego katalogu i dokumentację OpenSpec prowadzoną po polsku.
 
 ## Requirements
-
-### Requirement: Stack Docker Compose z usługami php, nginx i database
-
-Plik `compose.yaml` (projekt `game_catalog`) SHALL definiować trzy usługi: `php` (obraz budowany z `php:8.4-fpm` z rozszerzeniami `pdo_pgsql`, `mbstring`, `intl`, `zip`, `gd`, `exif`, `pcntl`, `opcache` oraz Composerem 2 i montowanym katalogiem `.:/app`), `nginx` (`nginx:1.27-alpine` z FastCGI do `php:9000` i `root /app/public`) oraz `database` (`postgres:16-alpine` z healthcheckiem `pg_isready` i trwałym wolumenem nazwanym `database_data`).
-
-#### Scenario: Uruchomienie i stan zdrowia kontenerów
-
-- **WHEN** wykonane zostanie `docker compose up -d --wait`
-- **THEN** kontenery `php`, `nginx` i `database` uruchamiają się, a usługa `database` osiąga stan `healthy`
-
-#### Scenario: Routing żądań i serwowanie dynamicznych assetów przez Nginx
-
-- **WHEN** Nginx otrzyma żądanie strony HTML lub logicznego URL assetu AssetMappera, którego plik nie istnieje fizycznie w `public/`
-- **THEN** reguły `try_files` przekazują żądanie do `/index.php`, dzięki czemu zarówno strony, jak i CSS/JS w trybie `dev` zwracają kod `200`
 
 ### Requirement: Porty publikowane i połączenie z bazą danych
 
@@ -22193,6 +23315,20 @@ Projekt SHALL zawierać katalog `openspec/` z plikiem `config.yaml` (`schema: sp
 
 - **WHEN** asystent OpenCode otwiera katalog projektu
 - **THEN** w `.agents/skills/` dostępne są skille przepływów OpenSpec (`openspec-propose`, `openspec-apply-change`, `openspec-update-change`, `openspec-sync-specs`, `openspec-archive-change`, `openspec-explore` oraz `openspec`), a sekcja OpenSpec opisuje pracę z nimi po polsku w `AGENTS.md` i `README.md`
+
+### Requirement: Stack Docker Compose z usługami php, nginx, database i mailpit
+
+Plik `compose.yaml` (projekt `game_catalog`) SHALL definiować cztery usługi: `php` (obraz z `php:8.4-fpm` i Composerem 2, katalog `.:/app`), `nginx` (`nginx:1.27-alpine`, FastCGI do `php:9000`, `root /app/public`), `mailpit` (lokalna skrzynka, podgląd na `127.0.0.1:${MAILPIT_PORT:-8026}`) i `database` (`postgres:16-alpine` z healthcheckiem `pg_isready` i wolumenem `database_data`).
+
+#### Scenario: Uruchomienie i stan zdrowia kontenerów
+
+- **WHEN** wykonane zostanie `docker compose up -d --wait`
+- **THEN** kontenery `php`, `nginx`, `mailpit` i `database` uruchamiają się, a usługa `database` osiąga stan `healthy`
+
+#### Scenario: Routing żądań i serwowanie dynamicznych assetów przez Nginx
+
+- **WHEN** Nginx otrzyma żądanie strony HTML lub logicznego URL assetu AssetMappera, którego plik nie istnieje fizycznie w `public/`
+- **THEN** reguły `try_files` przekazują żądanie do `/index.php`, dzięki czemu zarówno strony, jak i CSS/JS w trybie `dev` zwracają kod `200`
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/szczegoly-gry/spec.md')"
 cat > 'openspec/specs/szczegoly-gry/spec.md' <<'__KONIEC_PLIKU__'
@@ -22206,145 +23342,88 @@ Zdolność opisuje pełną stronę pojedynczej gry dostępną pod `/gry/{slug}`:
 
 ### Requirement: Dostęp do strony szczegółów pod adresem /gry/{slug}
 
-System SHALL udostępniać stronę szczegółów dla tras `/gry/{slug}` (metoda GET, gdzie `slug` pasuje do wzorca `[a-z0-9-]+`) i renderować pełny dokument HTML bez elementu `<turbo-frame id="games">` z kodem `200 OK` dla istniejącej gry.
+System SHALL udostępniać stronę szczegółów dla tras `/gry/{slug}` (metoda GET, gdzie `slug` pasuje do wzorca `[a-z0-9-]+`) i renderować pełny dokument HTML z komponentem React `GameDetails` oraz propsami gry i powiązanych gier, z kodem `200 OK` dla istniejącej gry.
 
 #### Scenario: Otwarcie strony istniejącej gry
 
 - **WHEN** klient wysyła żądanie `GET /gry/hollow-knight`
-- **THEN** serwer odpowiada kodem `200` i pełną stroną HTML
-- **AND** w dokumencie nie występuje selektor `turbo-frame#games`
+- **THEN** serwer odpowiada kodem `200` i dokumentem z `data-symfony--ux-react--react-component-value="GameDetails"`
+- **AND** w dokumencie nie występuje selektor `turbo-frame#games`.
 
 #### Scenario: Slug z niedozwolonymi znakami nie pasuje do trasy
 
 - **WHEN** klient wysyła żądanie `GET /gry/HollowKnight` lub `/gry/hollow_knight`
-- **THEN** żadna trasa nie pasuje do ścieżki i serwer odpowiada kodem `404`
+- **THEN** żadna trasa nie pasuje do ścieżki i serwer odpowiada kodem `404` z komponentem `Error404`.
 
 ### Requirement: Komplet informacji o grze na stronie szczegółów
 
-Strona szczegółów SHALL prezentować okładkę, tytuł w `h1`, zajawkę, twórcę, datę premiery w formacie `d.m.Y`, listę typów gry jako odnośniki do `/gry?type={wartość}` z polskimi etykietami słownika, tagi oraz opis podzielony na akapity; dla gier polecanych wyświetla odznakę „★ Polecane przez redakcję”.
+Propsy komponentu `GameDetails` SHALL zawierać okładkę, tytuł, zajawkę, twórcę, datę premiery sformatowaną `d.m.Y`, typy z polskimi etykietami i adresami `/gry?type={wartość}`, tagi, opis podzielony na akapity oraz flagę `featured`; komponent SHALL renderować te dane i odznakę „★ Polecane przez redakcję” dla gier polecanych.
 
 #### Scenario: Wyświetlenie danych Hollow Knight
 
 - **WHEN** klient otwiera `/gry/hollow-knight`
-- **THEN** nagłówek `h1` ma treść „Hollow Knight”, a sekcja metadanych zawiera „Team Cherry” i „24.02.2017”
-- **AND** linki typów w `.detail-meta` prowadzą do `/gry?type=metroidvania` i `/gry?type=action`.
+- **THEN** props `game` zawiera tytuł „Hollow Knight”, twórcę „Team Cherry”, `releaseDateDisplay` „24.02.2017” oraz `typeLinks` do `/gry?type=metroidvania` i `/gry?type=action`.
 
 #### Scenario: Tagi i akapity opisu
 
 - **WHEN** klient otwiera stronę gry z przypisanymi tagami i wieloakapitowym opisem
-- **THEN** każdy tag z listy `tags` jest wyświetlony jako `.tag`, a akapity opisu rozdzielone `\n\n` są renderowane w osobnych akapitach `<p>`.
+- **THEN** props `game.tags` i `game.descriptionParagraphs` zawierają odpowiednio wszystkie tagi i akapity, a komponent renderuje je jako `.tag` i osobne `<p>`.
 
 ### Requirement: Ścieżka nawigacji i powrót do katalogu
 
-Strona szczegółów SHALL zawierać okruszki (`.breadcrumbs`) z odnośnikiem „Katalog gier” (`/gry`), odnośnikami wszystkich typów gry (`/gry?type={wartość}` z polskimi etykietami) oraz tytułem gry, a także przycisk „← Wróć do katalogu” prowadzący do `/gry`.
+Props `breadcrumbs` SHALL zawierać odnośnik „Katalog gier” (`/gry`) oraz odnośniki wszystkich typów gry (`/gry?type={wartość}` z polskimi etykietami), a komponent SHALL renderować okruszki `.breadcrumbs` z tytułem gry na końcu oraz przycisk „← Wróć do katalogu” prowadzący do `/gry`.
 
 #### Scenario: Nawigacja z typu w okruszkach
 
 - **WHEN** klient otwiera `/gry/celeste`
-- **THEN** w `.breadcrumbs` widnieje kolejno „Katalog gier”, „Platformówka” (link do `/gry?type=platformer`) oraz „Celeste”.
+- **THEN** props `breadcrumbs` zawierają kolejno „Katalog gier”, „Platformówka” (link do `/gry?type=platformer`) oraz „Celeste”.
 
 ### Requirement: Warunkowy zewnętrzny link do sklepu
 
-Jeżeli gra ma wypełniony `storeUrl`, strona SHALL wyświetlać przycisk „Otwórz stronę gry ↗” otwierający ten adres w nowej karcie z atrybutami bezpieczeństwa; gdy `storeUrl` jest `null` lub pusty, przycisk ten nie może być renderowany.
+Jeżeli gra ma wypełniony `storeUrl`, komponent `GameDetails.js` SHALL renderować przycisk „Otwórz stronę gry ↗” otwierający ten adres w nowej karcie z atrybutami `target="_blank"` i `rel="noopener noreferrer nofollow"`; gdy `storeUrl` jest `null` lub pusty, przycisk ten nie może być renderowany.
 
 #### Scenario: Gra z adresem sklepu
 
 - **WHEN** klient otwiera `/gry/celeste` (gra ma adres Steam w `storeUrl`)
-- **THEN** strona zawiera odnośnik do zewnętrznego sklepu z `target="_blank"` oraz `rel="noopener noreferrer nofollow"`
+- **THEN** props `game.storeUrl` zawiera ten adres, a komponent renderuje odnośnik do zewnętrznego sklepu z wymaganymi atrybutami bezpieczeństwa.
 
 #### Scenario: Gra bez adresu sklepu
 
 - **WHEN** w bazie istnieje gra z `storeUrl = null`
-- **THEN** jej strona szczegółów nie zawiera przycisku „Otwórz stronę gry ↗” i nadal zwraca kod `200`
+- **THEN** props `game.storeUrl` jest `null`, komponent nie renderuje przycisku „Otwórz stronę gry ↗” i strona zwraca kod `200`.
 
 ### Requirement: Sekcja gier podobnych z tego samego typu
 
-System SHALL pokazywać sekcję `.related-section` z nagłówkiem „Więcej z typu {etykieta pierwszego typu gry}” z maksymalnie 3 innymi grami mającymi co najmniej jeden wspólny typ z bieżącą grą (wykluczając bieżącą grę, bez duplikatów, sortowane `featured DESC, releaseDate DESC`); gdy brak jest jakiejkolwiek podobnej gry, cała sekcja jest pomijana.
+System SHALL przekazać do propsów `related` maksymalnie 3 inne gry mające co najmniej jeden wspólny typ z bieżącą grą (wykluczając bieżącą grę, bez duplikatów, sortowane `featured DESC, releaseDate DESC`) oraz `relatedHeading` „Więcej z typu {etykieta pierwszego typu gry}”; komponent SHALL renderować `.related-section` tylko gdy `related` nie jest puste.
 
 #### Scenario: Gry podobne dla Hollow Knight
 
 - **WHEN** klient otwiera `/gry/hollow-knight` przy domyślnych danych fixtures
-- **THEN** sekcja `.related-section` pokazuje „Więcej z typu Metroidvania” i zawiera dokładnie 3 podpowiedzi w kolejności: „Hades”, „Dead Cells” oraz „Cuphead” (bez duplikatów).
+- **THEN** props `relatedHeading` ma treść „Więcej z typu Metroidvania”, a `related` zawiera dokładnie 3 pozycje w kolejności: „Hades”, „Dead Cells”, „Cuphead”.
 
 #### Scenario: Brak podobnych gier dla typu z jedną pozycją
 
 - **WHEN** klient otwiera `/gry/celeste` (typ `platformer` ma tylko jedną grę w bazie)
-- **THEN** strona odpowiada kodem `200` i nie zawiera elementu `.related-section`.
+- **THEN** props `related` jest puste, strona odpowiada kodem `200` i komponent nie renderuje `.related-section`.
 
 ### Requirement: Odpowiedź 404 dla nieistniejącego sluga
 
-Gdy ścieżka pasuje do trasy `/gry/{slug}`, ale w bazie nie istnieje gra o podanym slugu, system SHALL odrzucić żądanie wyjątkiem `NotFoundHttpException` i zwrócić stronę błędu HTTP z kodem `404` (bez wycieku śladu stosu w środowisku produkcyjnym).
+Gdy ścieżka pasuje do trasy `/gry/{slug}`, ale w bazie nie istnieje gra o podanym slugu, system SHALL odrzucić żądanie wyjątkiem `NotFoundHttpException` i zwrócić stronę błędu HTTP z kodem `404` renderującą komponent React `Error404` (bez wycieku śladu stosu w środowisku produkcyjnym).
 
 #### Scenario: Żądanie nieistniejącej gry
 
 - **WHEN** klient wysyła żądanie `GET /gry/nie-ma-takiej-gry-xyz`
-- **THEN** serwer odpowiada kodem `404` i strona nie zawiera danych innej gry
+- **THEN** serwer odpowiada kodem `404`, dokument osadza komponent `Error404` i nie zawiera danych innej gry.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/turbo-stimulus-i-assety/spec.md')"
 cat > 'openspec/specs/turbo-stimulus-i-assety/spec.md' <<'__KONIEC_PLIKU__'
-# Turbo Frames, Stimulus i assety Specification
+# Interfejs React i assety Specification
 
 ## Purpose
 
-Zdolność określa zachowanie warstwy interfejsu: działanie katalogu wewnątrz Turbo Frame z aktualizacją URL, automatyczne wysyłanie formularza przez kontroler Stimulus `filter-form` z debounce i zachowaniem fokusu, ładowanie JavaScriptu przez Importmap bez Node.js oraz ciemny motyw w czystym CSS.
+Zdolność określa zachowanie warstwy interfejsu: renderowanie wszystkich stron w React, filtrowanie katalogu z debounce i przywracaniem fokusu, ładowanie JavaScriptu przez Importmap bez Node.js oraz stylówkę Poziom Jeden w czystym CSS.
 
 ## Requirements
-
-### Requirement: Cały obszar interakcji katalogu w jednym Turbo Frame
-
-Formularz filtrów, chipy typów, pasek wyników, siatka kart (lub stan pusty) oraz paginacja SHALL znajdować się wewnątrz `<turbo-frame id="games" data-turbo-action="advance">`, a formularz ma mieć `method="get"`, akcję do `/gry` oraz `data-turbo-frame="games"`.
-
-#### Scenario: Chip i paginacja aktualizują również kontrolki formularza
-
-- **WHEN** użytkownik z włączonym JavaScriptem klika chip typu lub numer strony wewnątrz katalogu
-- **THEN** Turbo wymienia zawartość ramki `games`, dzięki czemu `selected` w `<select>` oraz klasa `chip-active` odzwierciedlają nowy URL.
-
-#### Scenario: Formularz wysyłany do własnej ramki
-
-- **WHEN** klient odczytuje HTML `/gry`
-- **THEN** element `form.filter-form` ma atrybuty `method="get"`, `data-turbo-frame="games"` oraz `action` wskazujący `/gry`.
-
-### Requirement: Aktualizacja paska adresu i historii przeglądarki
-
-Atrybut `data-turbo-action="advance"` na ramie `games` SHALL powodować, że po przejściu Turbo Frame przeglądarka zapisuje nowy wpis historii i wyświetla filtrowany adres URL (`?q=...&type=...&sort=...&page=...`), dzięki czemu przyciski Wstecz i Dalej przywracają wcześniejsze widoki katalogu.
-
-#### Scenario: Powrót przyciskiem Wstecz po filtracji
-
-- **WHEN** użytkownik wybierze typ „Roguelike”, a następnie użyje przycisku Wstecz przeglądarki
-- **THEN** pasek adresu wraca do poprzedniego URL katalogu, a zawartość ramki `games` odpowiada temu poprzedniemu widokowi.
-
-### Requirement: Automatyczne wysyłanie formularza przez Stimulus z debounce
-
-Kontroler Stimulus `filter-form` podpięty pod `form.filter-form` (`data-controller="filter-form"`) SHALL wysyłać formularz po 350 ms bezczynności podczas wpisywania w polu tekstowym (target `query`, akcja `input->filter-form#onQueryInput`) oraz natychmiast po zmianie pól `type` i `sort` (akcja `change->filter-form#submitForm`) poprzez `this.element.requestSubmit()`.
-
-#### Scenario: Kilka szybkich naciśnięć klawiszy daje jedno wysłanie
-
-- **WHEN** użytkownik wpisuje kolejne litery słowa w odstępach krótszych niż 350 ms
-- **THEN** każda litera kasuje poprzedni licznik czasowy (`clearTimeout`) i wysyłka następuje tylko raz, 350 ms po ostatnim naciśnięciu.
-
-#### Scenario: Zmiana sortowania z listy rozwijanej
-
-- **WHEN** użytkownik wybierze opcję „Tytuł A–Z” w `<select name="sort">`
-- **THEN** kontroler wywołuje `requestSubmit()` bez oczekiwania na opóźnienie debounce.
-
-#### Scenario: Odmontowanie kontrolera przed upływem opóźnienia
-
-- **WHEN** element formularza zostanie usunięty z DOM przed upływem 350 ms po wpisaniu znaku
-- **THEN** metoda `disconnect()` czyści oczekujący timer i nie wysyła zbędnego żądania.
-
-### Requirement: Przywracanie fokusu i pozycji kursora po podmianie ramki
-
-Przed wysłaniem formularza kontroler Stimulus SHALL zapisać znacznik `1` pod kluczem `sessionStorage` równym `indieshelf.filterFocus`, jeśli aktywnym elementem jest pole `input[type="search"]`, a po podpięciu kontrolera (`connect()`) przy ustawionym znaczniku usunąć go i przywrócić fokus z kursorem na końcu tekstu.
-
-#### Scenario: Dopisywanie kolejnej frazy po przeładowaniu ramki
-
-- **WHEN** użytkownik wpisuje „Hades” w pole wyszukiwania i ramka `games` zostaje wymieniona przez Turbo
-- **THEN** po ponownym podpięciu kontrolera fokus wraca do pola `queryTarget`, a kursor ustawia się na końcu wpisanego tekstu
-
-#### Scenario: Brak wymuszania fokusu przy zmianie selecta
-
-- **WHEN** użytkownik zmienia wartość `<select>` i fokus nie był w polu wyszukiwania
-- **THEN** kontroler nie zapisuje znacznika fokusu i po podmianie ramki nie przenosi kursora do wyszukiwarki
 
 ### Requirement: Pełna obsługa katalogu bez JavaScriptu
 
@@ -22362,36 +23441,89 @@ Filtrowanie i stronicowanie SHALL działać także z całkowicie wyłączonym Ja
 
 ### Requirement: JavaScript przez Importmap i lokalne pliki bez Node.js
 
-Strona SHALL zawierać blok `<script type="importmap">` wygenerowany przez `{{ importmap('app') }}`, wpis `app` w `importmap.php` oraz lokalne mapowania dla `@hotwired/turbo`, `@hotwired/stimulus`, `@symfony/stimulus-bundle`, `react`, `react-dom`, `react-dom/client` i `@symfony/ux-react`; paczki JS mają być pobierane lokalnie do `assets/vendor/` (lub z `vendor/symfony/` dla bundle'i Symfony) zamiast z publicznych CDN.
+Strona SHALL zawierać blok `<script type="importmap">` wygenerowany przez `{{ importmap('app') }}`, wpis `app` w `importmap.php` oraz lokalne mapowania dla `@hotwired/stimulus`, `@symfony/stimulus-bundle`, `react`, `react-dom`, `react-dom/client` i `@symfony/ux-react`; paczki JS mają być pobierane lokalnie do `assets/vendor/` (lub z `vendor/symfony/` dla bundle'ów Symfony) zamiast z publicznych CDN.
 
 #### Scenario: Sprawdzenie mapy importów w odpowiedzi HTML
 
 - **WHEN** klient pobiera `/gry` lub stronę panelu
-- **THEN** w dokumencie istnieje `script[type="importmap"]` zawierający klucze `app`, `@hotwired/turbo`, `@hotwired/stimulus`, `@symfony/stimulus-bundle`, `react`, `react-dom/client` oraz `@symfony/ux-react` wskazujące lokalne adresy aplikacji (ścieżki zaczynające się od `/`, bez hostów CDN).
+- **THEN** w dokumencie istnieje `script[type="importmap"]` zawierający klucze `app`, `@hotwired/stimulus`, `@symfony/stimulus-bundle`, `react`, `react-dom/client` oraz `@symfony/ux-react` wskazujące lokalne adresy aplikacji (ścieżki zaczynające się od `/`, bez hostów CDN)
+- **AND** klucz `@hotwired/turbo` nie występuje w mapie.
 
 #### Scenario: Uruchomienie aplikacji Stimulus bez bundlera
 
 - **WHEN** przeglądarka pobiera moduł `app` z importmapy
-- **THEN** moduł wywołuje `registerReactControllerComponents()` z `@symfony/ux-react` przed importem `stimulus_bootstrap.js`, który uruchamia `startStimulusApp()` z `@symfony/stimulus-bundle` i rejestruje kontroler `filter-form` (bez lazy-load).
+- **THEN** moduł wywołuje `registerReactControllerComponents()` z `@symfony/ux-react` przed importem `stimulus_bootstrap.js`, który uruchamia `startStimulusApp()` z `@symfony/stimulus-bundle` i montuje komponenty React przez most Stimulus.
 
-### Requirement: Ciemny motyw graficzny i responsywność w czystym CSS
+### Requirement: Pełna obsługa katalogu bez podmiany ramki
 
-Wygląd serwisu SHALL być zapewniony wyłącznie przez własny arkusz `assets/styles/app.css` dołączony przez `asset('styles/app.css')` (bez frameworków CSS), oparty na ciemnych zmiennych kolorów, widocznym stylu fokusu klawiatury, responsywnych siatkach oraz obsłudze `prefers-reduced-motion`.
+Formularz filtrów SHALL wysyłać żądanie GET do `/gry`, a chipy typów, karty i paginacja SHALL być zwykłymi odnośnikami `<a href>`; przejścia aktualizują pasek adresu i historię przeglądarki bez Turbo Frame.
 
-#### Scenario: Arkusz CSS dostępny przez serwer WWW
+#### Scenario: Chip typu i stronicowanie zmieniają adres URL
+
+- **WHEN** użytkownik klika chip typu „Roguelike” lub numer strony w katalogu
+- **THEN** przeglądarka przechodzi pod adres `/gry` z odpowiednimi parametrami `q`, `type`, `sort` i `page`, a React montuje katalog z propsami dla nowego adresu.
+
+#### Scenario: Formularz filtrów bez Turbo
+
+- **WHEN** użytkownik wysyła formularz `form.filter-form`
+- **THEN** przeglądarka wykonuje standardowe żądanie GET do `/gry` z polami `q`, `type` i `sort`, bez atrybutu `data-turbo-frame`.
+
+### Requirement: Automatyczne wysyłanie formularza przez React z debounce
+
+Komponent `Catalog.js` SHALL wysyłać formularz po 350 ms bezczynności podczas wpisywania w pole `q` oraz natychmiast po zmianie pól `type` i `sort`; oczekujący timer jest czyszczony przy odmontowaniu.
+
+#### Scenario: Kilka szybkich naciśnięć klawiszy daje jedno wysłanie
+
+- **WHEN** użytkownik wpisuje kolejne litery w odstępach krótszych niż 350 ms
+- **THEN** poprzedni licznik czasowy jest kasowany i formularz wysyła się tylko raz, 350 ms po ostatnim naciśnięciu.
+
+#### Scenario: Zmiana sortowania z listy rozwijanej
+
+- **WHEN** użytkownik wybierze opcję „Tytuł A–Z” w `<select name="sort">`
+- **THEN** formularz wysyła się natychmiast, bez oczekiwania na debounce.
+
+### Requirement: Jasny motyw Poziom Jeden i responsywność w czystym CSS
+
+Wygląd serwisu SHALL być zapewniony wyłącznie przez własny arkusz `assets/styles/app.css` dołączony przez `asset('styles/app.css')` (bez frameworków CSS), wzorowany na motywie `poziom_jeden_theme`: niebo `#5C94FC`, białe chmury, grube czarne obramowania, twarde cienie, kolory `#FF0000`, `#FFCC00`, `#0070FF`, `#00A000` oraz lokalne fonty `Outfit` i `Press Start 2P` z `assets/fonts/`.
+
+#### Scenario: Arkusz CSS i fonty dostępne lokalnie
 
 - **WHEN** klient odczyta adres `href` z `<link rel="stylesheet">` na stronie `/gry` i pobierze ten URL
-- **THEN** serwer odpowiada kodem `200` i typem treści `text/css` zawierającym zmienne motywu (m.in. `--bg: #0d0c14` i `--accent: #ff6b4a`)
+- **THEN** serwer odpowiada kodem `200` i typem treści `text/css` zawierającym zmienne motywu (`--m-sky: #5C94FC`) oraz reguły `@font-face` bez zewnętrznych adresów fontów.
 
 #### Scenario: Układ na różnych szerokościach ekranu
 
 - **WHEN** strona jest wyświetlana na ekranie szerokim, średnim (<= 980 px) lub telefonie (<= 680 px)
-- **THEN** siatka `.games-grid` układa karty odpowiednio w 3, 2 lub 1 kolumnie, a `.filter-form` przełącza się z 4 kolumn na 2, a następnie 1
+- **THEN** siatka `.games-grid` układa karty odpowiednio w 3, 2 lub 1 kolumnie, a `.filter-form` przełącza się z 4 kolumn na 2, a następnie 1, a menu w nagłówku korzysta z przełącznika `.nav-toggle`.
 
 #### Scenario: Widoczność fokusu i ograniczenie animacji
 
 - **WHEN** użytkownik nawiguje klawiszem Tab lub ma w systemie włączone `prefers-reduced-motion: reduce`
-- **THEN** arkusz definiuje kontrastowy obrys `:focus-visible` i skraca czasy animacji oraz przejść w regule `@media (prefers-reduced-motion: reduce)`
+- **THEN** arkusz definiuje kontrastowy obrys `:focus-visible` i skraca czasy animacji oraz przejść w regule `@media (prefers-reduced-motion: reduce)`.
+
+### Requirement: Cały interfejs renderowany w React
+
+Każda strona SHALL osadzać dokładnie jeden komponent React przez `react_component()` w `templates/app.html.twig` lub szablonie błędu 404 i przekazywać mu propsy z danymi oraz adresami; nagłówek, nawigacja, stopka i treść strony SHALL być renderowane w komponentach z `assets/react/controllers/` jako czyste moduły ES bez JSX i bez Node.js.
+
+#### Scenario: Strona zawiera kontener React z propsami
+
+- **WHEN** klient pobiera dowolną stronę serwisu
+- **THEN** dokument HTML zawiera `div#app` z atrybutem `data-symfony--ux-react--react-component-value` oraz `data-symfony--ux-react--react-props-value`
+- **AND** zawiera `<noscript>` z komunikatem o wymaganiu JavaScriptu.
+
+#### Scenario: Brak szablonów z treścią stron
+
+- **WHEN** sprawdzona zostanie zawartość katalogu `templates/`
+- **THEN** istnieje wyłącznie szablon `app.html.twig` oraz `bundles/TwigBundle/Exception/error404.html.twig`, a w `assets/` nie ma pliku `controllers/filter_form_controller.js`.
+
+### Requirement: Przywracanie fokusu po automatycznym wyszukiwaniu
+
+Automatyczne wysłanie formularza przeładowuje dokument. Jeśli pole `q` miało fokus, `Catalog.js` SHALL zapisać znacznik `poziomjeden.filterFocus` w `sessionStorage`, a po zamontowaniu usunąć go, ustawić fokus w polu `q` i kursor na końcu tekstu.
+
+#### Scenario: Fokus wraca do pola wyszukiwania
+
+- **WHEN** użytkownik wpisuje frazę i automatyczne wysłanie przeładowuje stronę z wynikami
+- **THEN** pole `q` ma fokus, a kursor stoi na końcu wpisanej frazy.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md')"
 cat > 'openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md' <<'__KONIEC_PLIKU__'
@@ -22424,27 +23556,32 @@ Encja `App\Auth\Domain\Entity\User` SHALL zawierać wyłącznie pola `id` (UUID 
 
 ### Requirement: Logowanie i wylogowanie formularzowe z CSRF
 
-System SHALL udostępniać trasę `/login` (GET z formularzem pól `email` i `password` oraz ukrytym `_csrf_token` z tokenem `authenticate` i POST uwierzytelniającym przez firewall `main` z providerem encji po `email`) oraz trasę `/logout` (POST z tokenem CSRF `logout`) wylogowującą użytkownika z przekierowaniem do `/`. Błędne dane logowania SHALL wyświetlać komunikat błędu po powrocie na `/login`.
+System SHALL udostępniać trasę `/login` (GET z komponentem React `Login` i propsami `lastUsername`, `csrfToken` oraz `error`; formularz pól `email`, `password` i ukrytego `_csrf_token` z tokenem `authenticate` oraz POST uwierzytelniający przez firewall `main` z providerem encji po `email`) oraz trasę `/logout` (POST z tokenem CSRF `logout`) wylogowującą użytkownika z przekierowaniem do `/`. Błędne dane logowania SHALL wyświetlać komunikat błędu po powrocie na `/login`.
 
 #### Scenario: Formularz logowania dostępny dla gościa
 
 - **WHEN** anonimowy klient wysyła `GET /login`
-- **THEN** otrzymuje kod `200` i formularz z polami `email`, `password` oraz niepustym ukrytym `_csrf_token`.
+- **THEN** otrzymuje kod `200`, komponent `react-component-value="Login"` oraz props z niepustym `csrfToken`.
 
 #### Scenario: Poprawne logowanie przekierowuje do panelu
 
 - **WHEN** klient wyśle `POST /login` z poprawnymi danymi fixtures (`dev@poziomjeden.pl` / `dev12345`) i ważnym tokenem CSRF
-- **THEN** otrzymuje przekierowanie do `/panel`, a kolejne żądanie `GET /panel` zwraca kod `200` z widokiem gier tego użytkownika.
+- **THEN** otrzymuje przekierowanie do `/panel`, a kolejne żądanie `GET /panel` zwraca kod `200` z komponentem `Panel` i grami tego użytkownika.
 
 #### Scenario: Błędne hasło zwraca komunikat błędu
 
 - **WHEN** klient wyśle `POST /login` z poprawnym e-mailem, błędnym hasłem i ważnym tokenem CSRF
-- **THEN** po przekierowaniu na `/login` strona zawiera komunikat błędu uwierzytelniania, a żądanie `/panel` nadal przekierowuje do `/login`.
+- **THEN** po przekierowaniu na `/login` props `error` zawiera komunikat błędu uwierzytelniania, a żądanie `/panel` nadal przekierowuje do `/login`.
 
 #### Scenario: Wylogowanie przez POST z tokenem CSRF
 
 - **WHEN** zalogowany klient wyśle żądanie `POST /logout` z ważnym tokenem `_csrf_token`
 - **THEN** zostaje wylogowany i przekierowany do `/`, a kolejne żądanie `/panel` przekierowuje do `/login`.
+
+#### Scenario: Formularze logowania i wylogowania z podwójnym wysłaniem tokenu
+
+- **WHEN** przeglądarka wysyła formularz logowania lub wylogowania
+- **THEN** ukryte pole `_csrf_token` z atrybutem `data-controller="csrf-protection"` zawiera wygenerowany token, który przeglądarka wysyła także w cookie.
 
 ### Requirement: Kontrola dostępu do paneli według ról
 
@@ -22672,7 +23809,6 @@ cat > 'psalm-baseline.xml' <<'__KONIEC_PLIKU__'
       <code><![CDATA[$this->client->getResponse()->getContent()]]></code>
     </PossiblyFalseArgument>
     <PossiblyNullArgument>
-      <code><![CDATA[$crawler->filter($selector)->attr('data-symfony--ux-react--react-props-value')]]></code>
       <code><![CDATA[static::getContainer()->get(UserRepositoryInterface::class)->findOneByEmail($name.'@poziomjeden.pl')]]></code>
     </PossiblyNullArgument>
     <PossiblyNullReference>
@@ -23014,19 +24150,32 @@ declare(strict_types=1);
 
 namespace App\Auth\Presentation\Controller;
 
+use App\Shared\Presentation\LayoutProps;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
 final class SecurityController extends AbstractController
 {
+    public function __construct(
+        private readonly LayoutProps $layout,
+        private readonly CsrfTokenManagerInterface $tokens,
+    ) {
+    }
+
     #[Route('/login', name: 'app_login', methods: ['GET', 'POST'])]
     public function login(AuthenticationUtils $authentication): Response
     {
-        return $this->render('security/login.html.twig', [
-            'last_username' => $authentication->getLastUsername(),
-            'error' => $authentication->getLastAuthenticationError(),
+        return $this->render('app.html.twig', [
+            'component' => 'Login',
+            'props' => $this->layout->build('Logowanie — Poziom Jeden') + [
+                'loginUrl' => $this->generateUrl('app_login'),
+                'csrfToken' => $this->tokens->getToken('authenticate')->getValue(),
+                'lastUsername' => $authentication->getLastUsername(),
+                'error' => $authentication->getLastAuthenticationError() ? 'Nieprawidłowy e-mail lub hasło.' : null,
+            ],
         ]);
     }
 
@@ -23617,26 +24766,6 @@ final class DictionaryController extends AbstractController
         }
 
         return $this->redirectToRoute('admin_index');
-    }
-}
-__KONIEC_PLIKU__
-mkdir -p "$(dirname 'src/Catalog/Dictionary/Presentation/Twig/TypeLabelExtension.php')"
-cat > 'src/Catalog/Dictionary/Presentation/Twig/TypeLabelExtension.php' <<'__KONIEC_PLIKU__'
-<?php
-
-declare(strict_types=1);
-
-namespace App\Catalog\Dictionary\Presentation\Twig;
-
-use App\Catalog\Dictionary\Application\TypeLabels\TypeLabels;
-use Twig\Attribute\AsTwigFilter;
-
-final class TypeLabelExtension
-{
-    #[AsTwigFilter('type_label')]
-    public function label(string $value): string
-    {
-        return TypeLabels::label($value);
     }
 }
 __KONIEC_PLIKU__
@@ -25348,8 +26477,11 @@ namespace App\Catalog\Game\Presentation\Controller;
 use App\Catalog\Dictionary\Application\ListDictionaryEntries\ListDictionaryEntriesQuery;
 use App\Catalog\Game\Application\ListPanelGames\ListPanelGamesQuery;
 use App\Shared\Application\Port\QueryBusInterface;
+use App\Shared\Presentation\LayoutProps;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class AdminController extends AbstractController
@@ -25360,11 +26492,17 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/admin', name: 'admin_index', methods: ['GET'])]
-    public function index(PanelProps $props): Response
+    public function index(Request $request, PanelProps $props, LayoutProps $layout): Response
     {
-        return $this->render('admin/index.html.twig', [
-            'props' => $props->manager($this->queries->ask(new ListPanelGamesQuery()), true),
-            'entries' => $this->queries->ask(new ListDictionaryEntriesQuery()),
+        $session = $request->getSession();
+        $flashes = $session instanceof FlashBagAwareSessionInterface ? $session->getFlashBag()->all() : [];
+
+        return $this->render('app.html.twig', [
+            'component' => 'Admin',
+            'props' => $layout->build('Panel administratora — Poziom Jeden')
+                + $props->manager($this->queries->ask(new ListPanelGamesQuery()), true)
+                + $props->dictionary($this->queries->ask(new ListDictionaryEntriesQuery()))
+                + ['flashes' => $flashes],
         ]);
     }
 }
@@ -25387,8 +26525,10 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class GameController extends AbstractController
 {
-    public function __construct(private readonly QueryBusInterface $queries)
-    {
+    public function __construct(
+        private readonly QueryBusInterface $queries,
+        private readonly UiProps $ui,
+    ) {
     }
 
     #[Route('/', name: 'app_home', methods: ['GET'])]
@@ -25407,9 +26547,9 @@ final class GameController extends AbstractController
             $request->query->getInt('page', 1),
         );
 
-        return $this->render('game/index.html.twig', $this->queries->ask($query) + [
-            'sorts' => SearchCatalogQuery::SORTS,
-            'filters' => ['q' => $query->q, 'type' => $query->type, 'sort' => $query->sort],
+        return $this->render('app.html.twig', [
+            'component' => 'Catalog',
+            'props' => $this->ui->catalog($query, $this->queries->ask($query)),
         ]);
     }
 
@@ -25419,7 +26559,10 @@ final class GameController extends AbstractController
         $details = $this->queries->ask(new GetGameDetailsQuery($slug))
             ?? throw $this->createNotFoundException(sprintf('Nie znaleziono gry o adresie "%s".', $slug));
 
-        return $this->render('game/show.html.twig', $details);
+        return $this->render('app.html.twig', [
+            'component' => 'GameDetails',
+            'props' => $this->ui->details($details),
+        ]);
     }
 }
 __KONIEC_PLIKU__
@@ -25440,6 +26583,7 @@ use App\Catalog\Game\Application\ListPanelGames\ListPanelGamesQuery;
 use App\Catalog\Game\Application\UpdateGame\UpdateGameCommand;
 use App\Shared\Application\Port\CommandBusInterface;
 use App\Shared\Application\Port\QueryBusInterface;
+use App\Shared\Presentation\LayoutProps;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -25454,21 +26598,32 @@ final class PanelGameController extends AbstractController
         private readonly CommandBusInterface $commands,
         private readonly QueryBusInterface $queries,
         private readonly PanelProps $props,
+        private readonly LayoutProps $layout,
     ) {
     }
 
     #[Route('/panel', name: 'panel_index', methods: ['GET'])]
     public function index(): Response
     {
-        return $this->render('panel/index.html.twig', [
-            'props' => $this->props->manager($this->queries->ask(new ListPanelGamesQuery($this->user()->getId())), $this->isGranted('ROLE_ADMIN')),
+        return $this->render('app.html.twig', [
+            'component' => 'Panel',
+            'props' => $this->layout->build('Panel twórcy — Poziom Jeden') + $this->props->manager(
+                $this->queries->ask(new ListPanelGamesQuery($this->user()->getId())),
+                $this->isGranted('ROLE_ADMIN'),
+            ),
         ]);
     }
 
     #[Route('/panel/gry/nowa', name: 'panel_game_new', methods: ['GET'])]
     public function new(): Response
     {
-        return $this->render('panel/form.html.twig', ['title' => 'Nowa gra', 'props' => $this->props->form()]);
+        return $this->render('app.html.twig', [
+            'component' => 'GameForm',
+            'props' => $this->layout->build('Nowa gra — Poziom Jeden') + $this->props->form() + [
+                'heading' => 'Nowa gra',
+                'backUrl' => $this->generateUrl('panel_index'),
+            ],
+        ]);
     }
 
     #[Route('/panel/gry/{id}/edycja', name: 'panel_game_edit', requirements: ['id' => Requirement::UUID], methods: ['GET'])]
@@ -25476,7 +26631,13 @@ final class PanelGameController extends AbstractController
     {
         $game = $this->find($id, 'edit');
 
-        return $this->render('panel/form.html.twig', ['title' => 'Edycja: '.$game->title, 'props' => $this->props->form($game)]);
+        return $this->render('app.html.twig', [
+            'component' => 'GameForm',
+            'props' => $this->layout->build('Edycja: '.$game->title.' — Poziom Jeden') + $this->props->form($game) + [
+                'heading' => 'Edycja: '.$game->title,
+                'backUrl' => $this->generateUrl('panel_index'),
+            ],
+        ]);
     }
 
     #[Route('/panel/api/gry', name: 'api_game_list', methods: ['GET'])]
@@ -25577,6 +26738,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Game\Presentation\Controller;
 
+use App\Catalog\Dictionary\Application\ListDictionaryEntries\DictionaryEntryDto;
 use App\Catalog\Dictionary\Application\ListDictionaryEntries\ListDictionaryEntriesQuery;
 use App\Catalog\Game\Application\Common\GameDto;
 use App\Shared\Application\Port\QueryBusInterface;
@@ -25632,6 +26794,26 @@ final class PanelProps
         ];
     }
 
+    /**
+     * @param list<DictionaryEntryDto> $entries
+     *
+     * @return array<string, mixed>
+     */
+    public function dictionary(array $entries): array
+    {
+        return [
+            'entries' => array_map(fn ($entry): array => [
+                'id' => $entry->id->toRfc4122(),
+                'key' => $entry->key,
+                'value' => $entry->value,
+                'label' => $entry->label,
+                'deleteUrl' => $this->urls->generate('admin_dictionary_delete', ['id' => $entry->id]),
+            ], $entries),
+            'dictionaryAddUrl' => $this->urls->generate('admin_dictionary_add'),
+            'dictionaryCsrfToken' => $this->tokens->getToken('dictionary')->getValue(),
+        ];
+    }
+
     private function types(): array
     {
         return $this->queries->ask(new ListDictionaryEntriesQuery());
@@ -25640,6 +26822,201 @@ final class PanelProps
     private function token(): string
     {
         return $this->tokens->getToken('game_form')->getValue();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Presentation/Controller/UiProps.php')"
+cat > 'src/Catalog/Game/Presentation/Controller/UiProps.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Presentation\Controller;
+
+use App\Catalog\Game\Application\Common\GameDto;
+use App\Catalog\Game\Application\SearchCatalog\SearchCatalogQuery;
+use App\Catalog\Game\Domain\Entity\Game;
+use App\Shared\Presentation\LayoutProps;
+use Symfony\Component\Asset\Packages;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+
+/**
+ * Builds the props of the catalog, detail and 404 React pages.
+ */
+final class UiProps
+{
+    public function __construct(
+        private readonly UrlGeneratorInterface $urls,
+        private readonly Packages $assets,
+        private readonly LayoutProps $layoutProps,
+    ) {
+    }
+
+    /**
+     * @param array{
+     *     games: list<Game>,
+     *     total: int,
+     *     page: int,
+     *     pages: int,
+     *     types: list<array{value: string, label: string, count: int}>
+     * } $result
+     *
+     * @return array<string, mixed>
+     */
+    public function catalog(SearchCatalogQuery $query, array $result): array
+    {
+        $q = $query->q;
+        $type = $query->type;
+        $sort = $query->sort;
+        $page = $result['page'];
+        $pageCount = $result['pages'];
+
+        $chips = array_map(
+            fn (array $item): array => $item + ['url' => $this->catalogUrl($q, $item['value'], $sort)],
+            $result['types'],
+        );
+
+        $pages = [];
+        for ($number = 1; $number <= $pageCount; ++$number) {
+            $pages[] = [
+                'page' => $number,
+                'url' => $this->catalogUrl($q, $type, $sort, $number),
+                'current' => $number === $page,
+            ];
+        }
+
+        return $this->layoutProps->build('Katalog gier indie — Poziom Jeden') + [
+            'games' => array_map($this->card(...), $result['games']),
+            'total' => $result['total'],
+            'page' => $page,
+            'pageCount' => $pageCount,
+            'types' => $chips,
+            'chipAllUrl' => $this->catalogUrl($q, '', $sort),
+            'pages' => $pages,
+            'prevUrl' => $page > 1 ? $this->catalogUrl($q, $type, $sort, $page - 1) : null,
+            'nextUrl' => $page < $pageCount ? $this->catalogUrl($q, $type, $sort, $page + 1) : null,
+            'filters' => ['q' => $q, 'type' => $type, 'sort' => $sort],
+            'sorts' => SearchCatalogQuery::SORTS,
+            'clearUrl' => '' !== $q || '' !== $type || 'featured' !== $sort ? $this->urls->generate('game_index') : null,
+        ];
+    }
+
+    /**
+     * @param array{game: Game, related: list<Game>} $details
+     *
+     * @return array<string, mixed>
+     */
+    public function details(array $details): array
+    {
+        $game = GameDto::fromGame($details['game']);
+        $typeLinks = [];
+        foreach ($game->types as $index => $value) {
+            $typeLinks[] = [
+                'value' => $value,
+                'label' => $game->typeLabels[$index] ?? $value,
+                'url' => $this->urls->generate('game_index', ['type' => $value]),
+            ];
+        }
+
+        $breadcrumbs = [['label' => 'Katalog gier', 'url' => $this->urls->generate('game_index')]];
+        foreach ($typeLinks as $link) {
+            $breadcrumbs[] = ['label' => $link['label'], 'url' => $link['url']];
+        }
+        $breadcrumbs[] = ['label' => $game->title, 'url' => null];
+
+        $paragraphs = array_values(array_filter(
+            array_map(trim(...), explode("\n\n", $game->description)),
+            static fn (string $paragraph): bool => '' !== $paragraph,
+        ));
+
+        $related = $details['related'];
+        $relatedHeading = [] !== $related && [] !== $typeLinks
+            ? 'Więcej z typu '.$typeLinks[0]['label']
+            : null;
+
+        return $this->layoutProps->build($game->title.' — Poziom Jeden') + [
+            'game' => [
+                'title' => $game->title,
+                'slug' => $game->slug,
+                'tagline' => $game->tagline,
+                'developer' => $game->developer,
+                'releaseDate' => $game->releaseDate,
+                'releaseDateDisplay' => (new \DateTimeImmutable($game->releaseDate))->format('d.m.Y'),
+                'coverUrl' => $this->assets->getUrl($game->coverImage),
+                'featured' => $game->featured,
+                'tags' => $game->tags,
+                'typeLinks' => $typeLinks,
+                'descriptionParagraphs' => $paragraphs,
+                'storeUrl' => $game->storeUrl,
+            ],
+            'breadcrumbs' => $breadcrumbs,
+            'relatedHeading' => $relatedHeading,
+            'related' => array_map($this->related(...), $related),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function error404(): array
+    {
+        return $this->layoutProps->build('Poziom nie istnieje! — Poziom Jeden') + [
+            'searchUrl' => $this->urls->generate('game_index'),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function card(Game $entity): array
+    {
+        $game = GameDto::fromGame($entity);
+
+        return [
+            'title' => $game->title,
+            'slug' => $game->slug,
+            'tagline' => $game->tagline,
+            'developer' => $game->developer,
+            'types' => $game->types,
+            'typeLabels' => $game->typeLabels,
+            'releaseYear' => substr($game->releaseDate, 0, 4),
+            'coverUrl' => $this->assets->getUrl($game->coverImage),
+            'detailUrl' => $this->urls->generate('game_show', ['slug' => $game->slug]),
+            'featured' => $game->featured,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function related(Game $entity): array
+    {
+        $game = GameDto::fromGame($entity);
+
+        return [
+            'title' => $game->title,
+            'developer' => $game->developer,
+            'releaseYear' => substr($game->releaseDate, 0, 4),
+            'coverUrl' => $this->assets->getUrl($game->coverImage),
+            'detailUrl' => $this->urls->generate('game_show', ['slug' => $game->slug]),
+        ];
+    }
+
+    private function catalogUrl(string $q, string $type, string $sort, ?int $page = null): string
+    {
+        $params = [];
+        if ('' !== $q) {
+            $params['q'] = $q;
+        }
+        if ('' !== $type) {
+            $params['type'] = $type;
+        }
+        $params['sort'] = $sort;
+        if (null !== $page) {
+            $params['page'] = $page;
+        }
+
+        return $this->urls->generate('game_index', $params);
     }
 }
 __KONIEC_PLIKU__
@@ -25705,6 +27082,36 @@ final class ApiExceptionListener
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Presentation/Twig/UiExtension.php')"
+cat > 'src/Catalog/Game/Presentation/Twig/UiExtension.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Presentation\Twig;
+
+use App\Catalog\Game\Presentation\Controller\UiProps;
+use Twig\Attribute\AsTwigFunction;
+
+/**
+ * Exposes the 404 props to the error template, which has no controller.
+ */
+final class UiExtension
+{
+    public function __construct(private readonly UiProps $props)
+    {
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    #[AsTwigFunction('error404_props')]
+    public function error404Props(): array
+    {
+        return $this->props->error404();
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Kernel.php')"
 cat > 'src/Kernel.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -25724,6 +27131,653 @@ class Kernel extends BaseKernel
     private function getAllowedEnvs(): array
     {
         return ['prod', 'dev', 'test'];
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Application/Confirm/ConfirmCommand.php')"
+cat > 'src/Newsletter/Application/Confirm/ConfirmCommand.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Application\Confirm;
+
+final class ConfirmCommand
+{
+    public function __construct(public readonly string $token)
+    {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Application/Confirm/ConfirmHandler.php')"
+cat > 'src/Newsletter/Application/Confirm/ConfirmHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Application\Confirm;
+
+use App\Newsletter\Application\Port\NewsletterMailerInterface;
+use App\Newsletter\Domain\Exception\SubscriptionNotFound;
+use App\Newsletter\Domain\Repository\SubscriberRepositoryInterface;
+use Psr\Clock\ClockInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'command.bus')]
+final class ConfirmHandler
+{
+    public function __construct(
+        private readonly SubscriberRepositoryInterface $subscribers,
+        private readonly NewsletterMailerInterface $mailer,
+        private readonly ClockInterface $clock,
+    ) {
+    }
+
+    public function __invoke(ConfirmCommand $message): void
+    {
+        $subscriber = $this->subscribers->findByToken($message->token) ?? throw new SubscriptionNotFound();
+
+        // A second click on the button must not send another welcome message.
+        if ($subscriber->isConfirmed()) {
+            return;
+        }
+
+        $subscriber->confirm($this->clock->now());
+        $this->subscribers->save($subscriber);
+        $this->mailer->sendWelcome($subscriber);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Application/GetSubscription/GetSubscriptionHandler.php')"
+cat > 'src/Newsletter/Application/GetSubscription/GetSubscriptionHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Application\GetSubscription;
+
+use App\Newsletter\Domain\Repository\SubscriberRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'query.bus')]
+final class GetSubscriptionHandler
+{
+    public function __construct(
+        private readonly SubscriberRepositoryInterface $subscribers,
+    ) {
+    }
+
+    public function __invoke(GetSubscriptionQuery $message): ?SubscriptionDto
+    {
+        $subscriber = $this->subscribers->findByToken($message->token);
+
+        return $subscriber ? new SubscriptionDto($subscriber->getEmail()) : null;
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Application/GetSubscription/GetSubscriptionQuery.php')"
+cat > 'src/Newsletter/Application/GetSubscription/GetSubscriptionQuery.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Application\GetSubscription;
+
+final class GetSubscriptionQuery
+{
+    public function __construct(public readonly string $token)
+    {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Application/GetSubscription/SubscriptionDto.php')"
+cat > 'src/Newsletter/Application/GetSubscription/SubscriptionDto.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Application\GetSubscription;
+
+final class SubscriptionDto
+{
+    public function __construct(public readonly string $email)
+    {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Application/Port/NewsletterMailerInterface.php')"
+cat > 'src/Newsletter/Application/Port/NewsletterMailerInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Application\Port;
+
+use App\Newsletter\Domain\Entity\Subscriber;
+
+interface NewsletterMailerInterface
+{
+    public function sendConfirmation(Subscriber $subscriber): void;
+
+    public function sendWelcome(Subscriber $subscriber): void;
+
+    public function sendUnsubscribeLink(Subscriber $subscriber): void;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Application/RequestUnsubscribe/RequestUnsubscribeCommand.php')"
+cat > 'src/Newsletter/Application/RequestUnsubscribe/RequestUnsubscribeCommand.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Application\RequestUnsubscribe;
+
+use Symfony\Component\Validator\Constraints as Assert;
+
+final class RequestUnsubscribeCommand
+{
+    #[Assert\NotBlank(message: 'Podaj adres e-mail.')]
+    #[Assert\Email(message: 'Podaj poprawny adres e-mail.')]
+    #[Assert\Length(max: 180, maxMessage: 'Adres e-mail jest za długi.')]
+    public readonly string $email;
+
+    public function __construct(string $email)
+    {
+        $this->email = mb_strtolower(trim($email));
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Application/RequestUnsubscribe/RequestUnsubscribeHandler.php')"
+cat > 'src/Newsletter/Application/RequestUnsubscribe/RequestUnsubscribeHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Application\RequestUnsubscribe;
+
+use App\Newsletter\Application\Port\NewsletterMailerInterface;
+use App\Newsletter\Domain\Repository\SubscriberRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'command.bus')]
+final class RequestUnsubscribeHandler
+{
+    public function __construct(
+        private readonly SubscriberRepositoryInterface $subscribers,
+        private readonly NewsletterMailerInterface $mailer,
+    ) {
+    }
+
+    public function __invoke(RequestUnsubscribeCommand $message): void
+    {
+        $subscriber = $this->subscribers->findByEmail($message->email);
+
+        if (null !== $subscriber) {
+            $this->mailer->sendUnsubscribeLink($subscriber);
+        }
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Application/Subscribe/SubscribeCommand.php')"
+cat > 'src/Newsletter/Application/Subscribe/SubscribeCommand.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Application\Subscribe;
+
+use Symfony\Component\Validator\Constraints as Assert;
+
+final class SubscribeCommand
+{
+    #[Assert\NotBlank(message: 'Podaj adres e-mail.')]
+    #[Assert\Email(message: 'Podaj poprawny adres e-mail.')]
+    #[Assert\Length(max: 180, maxMessage: 'Adres e-mail jest za długi.')]
+    public readonly string $email;
+
+    public function __construct(string $email)
+    {
+        $this->email = mb_strtolower(trim($email));
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Application/Subscribe/SubscribeHandler.php')"
+cat > 'src/Newsletter/Application/Subscribe/SubscribeHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Application\Subscribe;
+
+use App\Newsletter\Application\Port\NewsletterMailerInterface;
+use App\Newsletter\Domain\Entity\Subscriber;
+use App\Newsletter\Domain\Repository\SubscriberRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'command.bus')]
+final class SubscribeHandler
+{
+    public function __construct(
+        private readonly SubscriberRepositoryInterface $subscribers,
+        private readonly NewsletterMailerInterface $mailer,
+    ) {
+    }
+
+    public function __invoke(SubscribeCommand $message): void
+    {
+        $subscriber = $this->subscribers->findByEmail($message->email);
+
+        // The visitor gets the same answer in both cases; only the owner of the address learns more.
+        if ($subscriber?->isConfirmed()) {
+            $this->mailer->sendUnsubscribeLink($subscriber);
+
+            return;
+        }
+
+        if (null === $subscriber) {
+            $subscriber = new Subscriber($message->email);
+            $this->subscribers->save($subscriber);
+        }
+
+        $this->mailer->sendConfirmation($subscriber);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Application/Unsubscribe/UnsubscribeCommand.php')"
+cat > 'src/Newsletter/Application/Unsubscribe/UnsubscribeCommand.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Application\Unsubscribe;
+
+final class UnsubscribeCommand
+{
+    public function __construct(public readonly string $token)
+    {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Application/Unsubscribe/UnsubscribeHandler.php')"
+cat > 'src/Newsletter/Application/Unsubscribe/UnsubscribeHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Application\Unsubscribe;
+
+use App\Newsletter\Domain\Exception\SubscriptionNotFound;
+use App\Newsletter\Domain\Repository\SubscriberRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'command.bus')]
+final class UnsubscribeHandler
+{
+    public function __construct(
+        private readonly SubscriberRepositoryInterface $subscribers,
+    ) {
+    }
+
+    public function __invoke(UnsubscribeCommand $message): void
+    {
+        $subscriber = $this->subscribers->findByToken($message->token) ?? throw new SubscriptionNotFound();
+        $this->subscribers->remove($subscriber);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Domain/Entity/Subscriber.php')"
+cat > 'src/Newsletter/Domain/Entity/Subscriber.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Domain\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+
+#[ORM\Entity]
+#[ORM\Table(name: 'newsletter_subscribers')]
+class Subscriber
+{
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    /** Secret part of the confirmation and unsubscribe links. */
+    #[ORM\Column(length: 64, unique: true)]
+    private string $token;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $confirmedAt = null;
+
+    public function __construct(
+        #[ORM\Column(length: 180, unique: true)]
+        private string $email,
+    ) {
+        $this->id = Uuid::v7();
+        $this->token = bin2hex(random_bytes(32));
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getEmail(): string
+    {
+        return $this->email;
+    }
+
+    public function getToken(): string
+    {
+        return $this->token;
+    }
+
+    public function isConfirmed(): bool
+    {
+        return null !== $this->confirmedAt;
+    }
+
+    public function confirm(\DateTimeImmutable $at): void
+    {
+        $this->confirmedAt = $at;
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Domain/Exception/SubscriptionNotFound.php')"
+cat > 'src/Newsletter/Domain/Exception/SubscriptionNotFound.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Domain\Exception;
+
+final class SubscriptionNotFound extends \RuntimeException
+{
+    public function __construct()
+    {
+        parent::__construct('Nie znaleziono zapisu na newsletter.');
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Domain/Repository/SubscriberRepositoryInterface.php')"
+cat > 'src/Newsletter/Domain/Repository/SubscriberRepositoryInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Domain\Repository;
+
+use App\Newsletter\Domain\Entity\Subscriber;
+
+interface SubscriberRepositoryInterface
+{
+    public function findByEmail(string $email): ?Subscriber;
+
+    public function findByToken(string $token): ?Subscriber;
+
+    public function save(Subscriber $subscriber): void;
+
+    public function remove(Subscriber $subscriber): void;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Infrastructure/Mail/SymfonyNewsletterMailer.php')"
+cat > 'src/Newsletter/Infrastructure/Mail/SymfonyNewsletterMailer.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Infrastructure\Mail;
+
+use App\Newsletter\Application\Port\NewsletterMailerInterface;
+use App\Newsletter\Domain\Entity\Subscriber;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Email;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+
+final class SymfonyNewsletterMailer implements NewsletterMailerInterface
+{
+    public function __construct(
+        private readonly MailerInterface $mailer,
+        private readonly UrlGeneratorInterface $urls,
+        // Not the Host header of the request, which the sender of the request controls.
+        #[Autowire(env: 'DEFAULT_URI')]
+        private readonly string $baseUrl,
+    ) {
+    }
+
+    #[\Override]
+    public function sendConfirmation(Subscriber $subscriber): void
+    {
+        $this->send($subscriber, 'Potwierdź zapis na newsletter Poziom Jeden', sprintf(
+            "Ktoś (mamy nadzieję, że Ty) zapisał ten adres na newsletter Poziom Jeden.\n\nPotwierdź zapis:\n%s\n\nJeśli to nie Ty, zignoruj tę wiadomość.\n",
+            $this->link('newsletter_confirm', $subscriber),
+        ));
+    }
+
+    #[\Override]
+    public function sendWelcome(Subscriber $subscriber): void
+    {
+        $this->send($subscriber, 'Witaj w newsletterze Poziom Jeden', sprintf(
+            "Twój zapis jest potwierdzony.\n\nAby się wypisać, otwórz:\n%s\n",
+            $this->link('newsletter_unsubscribe', $subscriber),
+        ));
+    }
+
+    #[\Override]
+    public function sendUnsubscribeLink(Subscriber $subscriber): void
+    {
+        $this->send($subscriber, 'Wypis z newslettera Poziom Jeden', sprintf(
+            "Ten adres jest na liście newslettera Poziom Jeden.\n\nAby się wypisać, otwórz:\n%s\n\nJeśli chcesz zostać, zignoruj tę wiadomość.\n",
+            $this->link('newsletter_unsubscribe', $subscriber),
+        ));
+    }
+
+    private function link(string $route, Subscriber $subscriber): string
+    {
+        return rtrim($this->baseUrl, '/').$this->urls->generate($route, ['token' => $subscriber->getToken()]);
+    }
+
+    private function send(Subscriber $subscriber, string $subject, string $text): void
+    {
+        $this->mailer->send((new Email())->to($subscriber->getEmail())->subject($subject)->text($text));
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Infrastructure/Persistence/Doctrine/SubscriberRepository.php')"
+cat > 'src/Newsletter/Infrastructure/Persistence/Doctrine/SubscriberRepository.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Infrastructure\Persistence\Doctrine;
+
+use App\Newsletter\Domain\Entity\Subscriber;
+use App\Newsletter\Domain\Repository\SubscriberRepositoryInterface;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+
+/**
+ * @extends ServiceEntityRepository<Subscriber>
+ */
+class SubscriberRepository extends ServiceEntityRepository implements SubscriberRepositoryInterface
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, Subscriber::class);
+    }
+
+    #[\Override]
+    public function findByEmail(string $email): ?Subscriber
+    {
+        return $this->findOneBy(['email' => $email]);
+    }
+
+    #[\Override]
+    public function findByToken(string $token): ?Subscriber
+    {
+        return $this->findOneBy(['token' => $token]);
+    }
+
+    #[\Override]
+    public function save(Subscriber $subscriber): void
+    {
+        $this->getEntityManager()->persist($subscriber);
+        $this->getEntityManager()->flush();
+    }
+
+    #[\Override]
+    public function remove(Subscriber $subscriber): void
+    {
+        $this->getEntityManager()->remove($subscriber);
+        $this->getEntityManager()->flush();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Presentation/Controller/NewsletterController.php')"
+cat > 'src/Newsletter/Presentation/Controller/NewsletterController.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Presentation\Controller;
+
+use App\Newsletter\Application\Confirm\ConfirmCommand;
+use App\Newsletter\Application\GetSubscription\GetSubscriptionQuery;
+use App\Newsletter\Application\GetSubscription\SubscriptionDto;
+use App\Newsletter\Application\RequestUnsubscribe\RequestUnsubscribeCommand;
+use App\Newsletter\Application\Subscribe\SubscribeCommand;
+use App\Newsletter\Application\Unsubscribe\UnsubscribeCommand;
+use App\Newsletter\Domain\Exception\SubscriptionNotFound;
+use App\Shared\Application\Port\CommandBusInterface;
+use App\Shared\Application\Port\QueryBusInterface;
+use App\Shared\Presentation\LayoutProps;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\RateLimit;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
+use Symfony\Component\Validator\Exception\ValidationFailedException;
+
+final class NewsletterController extends AbstractController
+{
+    private const TOKEN = '[a-f0-9]{64}';
+
+    public function __construct(
+        private readonly CommandBusInterface $commands,
+        private readonly QueryBusInterface $queries,
+        private readonly LayoutProps $layout,
+        private readonly CsrfTokenManagerInterface $tokens,
+    ) {
+    }
+
+    #[Route('/newsletter', name: 'newsletter_subscribe', methods: ['POST'])]
+    #[IsCsrfTokenValid('newsletter', tokenKey: '_csrf_token')]
+    #[RateLimit('newsletter')]
+    public function subscribe(Request $request): JsonResponse
+    {
+        return $this->accept(
+            new SubscribeCommand($request->getPayload()->getString('email')),
+            'Sprawdź skrzynkę. Wysłaliśmy wiadomość z dalszymi krokami.',
+        );
+    }
+
+    #[Route('/newsletter/wypisz', name: 'newsletter_unsubscribe_request', methods: ['POST'])]
+    #[IsCsrfTokenValid('newsletter', tokenKey: '_csrf_token')]
+    #[RateLimit('newsletter')]
+    public function requestUnsubscribe(Request $request): JsonResponse
+    {
+        return $this->accept(
+            new RequestUnsubscribeCommand($request->getPayload()->getString('email')),
+            'Jeśli ten adres jest na liście, wysłaliśmy na niego odnośnik do wypisu.',
+        );
+    }
+
+    #[Route('/newsletter/potwierdz/{token}', name: 'newsletter_confirm', requirements: ['token' => self::TOKEN], methods: ['GET'])]
+    public function confirmPage(string $token): Response
+    {
+        $subscription = $this->find($token);
+
+        return $this->page('Potwierdź zapis', sprintf('Potwierdź, że chcesz dostawać newsletter na adres %s.', $subscription->email), [
+            'buttonLabel' => 'Potwierdzam zapis',
+            'actionUrl' => $this->generateUrl('newsletter_confirm', ['token' => $token]),
+        ]);
+    }
+
+    #[Route('/newsletter/potwierdz/{token}', requirements: ['token' => self::TOKEN], methods: ['POST'])]
+    #[IsCsrfTokenValid('newsletter', tokenKey: '_csrf_token')]
+    public function confirm(string $token): Response
+    {
+        $this->run(new ConfirmCommand($token));
+
+        return $this->page('Zapis potwierdzony', 'Dziękujemy. Od teraz dostajesz newsletter Poziom Jeden.');
+    }
+
+    #[Route('/newsletter/wypisz/{token}', name: 'newsletter_unsubscribe', requirements: ['token' => self::TOKEN], methods: ['GET'])]
+    public function unsubscribePage(string $token): Response
+    {
+        $subscription = $this->find($token);
+
+        return $this->page('Wypis z newslettera', sprintf('Czy wypisać adres %s?', $subscription->email), [
+            'buttonLabel' => 'Wypisz mnie',
+            'actionUrl' => $this->generateUrl('newsletter_unsubscribe', ['token' => $token]),
+        ]);
+    }
+
+    #[Route('/newsletter/wypisz/{token}', requirements: ['token' => self::TOKEN], methods: ['POST'])]
+    #[IsCsrfTokenValid('newsletter', tokenKey: '_csrf_token')]
+    public function unsubscribe(string $token): Response
+    {
+        $this->run(new UnsubscribeCommand($token));
+
+        return $this->page('Adres wypisany', 'Usunęliśmy Twój adres z listy newslettera.');
+    }
+
+    private function accept(object $command, string $message): JsonResponse
+    {
+        try {
+            $this->commands->dispatch($command);
+        } catch (ValidationFailedException $e) {
+            return $this->json(['message' => (string) $e->getViolations()->get(0)->getMessage()], 422);
+        }
+
+        return $this->json(['message' => $message]);
+    }
+
+    private function run(object $command): void
+    {
+        try {
+            $this->commands->dispatch($command);
+        } catch (SubscriptionNotFound $e) {
+            throw $this->createNotFoundException($e->getMessage(), $e);
+        }
+    }
+
+    private function find(string $token): SubscriptionDto
+    {
+        return $this->queries->ask(new GetSubscriptionQuery($token))
+            ?? throw $this->createNotFoundException('Nie znaleziono zapisu na newsletter.');
+    }
+
+    /**
+     * @param array{buttonLabel?: string, actionUrl?: string} $action
+     */
+    private function page(string $heading, string $message, array $action = []): Response
+    {
+        return $this->render('app.html.twig', [
+            'component' => 'NewsletterPage',
+            'props' => $this->layout->build($heading.' — Poziom Jeden') + $action + [
+                'heading' => $heading,
+                'message' => $message,
+                'csrfToken' => $this->tokens->getToken('newsletter')->getValue(),
+            ],
+        ]);
     }
 }
 __KONIEC_PLIKU__
@@ -25819,6 +27873,59 @@ final class QueryBus implements QueryBusInterface
     public function ask(object $query): mixed
     {
         return $this->handle($query);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Shared/Presentation/LayoutProps.php')"
+cat > 'src/Shared/Presentation/LayoutProps.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\Presentation;
+
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+
+/**
+ * Builds the header and footer props common to every React page.
+ */
+final class LayoutProps
+{
+    public function __construct(
+        private readonly UrlGeneratorInterface $urls,
+        private readonly Security $security,
+        private readonly CsrfTokenManagerInterface $tokens,
+    ) {
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function build(string $title): array
+    {
+        $user = $this->security->getUser();
+        $isAdmin = $this->security->isGranted('ROLE_ADMIN');
+
+        return [
+            'title' => $title,
+            'homeUrl' => $this->urls->generate('app_home'),
+            'catalogUrl' => $this->urls->generate('game_index'),
+            'newestUrl' => $this->urls->generate('game_index', ['sort' => 'newest']),
+            'loginUrl' => $user ? null : $this->urls->generate('app_login'),
+            'panelUrl' => $user ? $this->urls->generate('panel_index') : null,
+            'adminUrl' => $isAdmin ? $this->urls->generate('admin_index') : null,
+            'logoutUrl' => $user ? $this->urls->generate('app_logout') : null,
+            'logoutToken' => $user ? $this->tokens->getToken('logout')->getValue() : null,
+            'username' => $user?->getUserIdentifier(),
+            'isAdmin' => $isAdmin,
+            'newsletter' => [
+                'subscribeUrl' => $this->urls->generate('newsletter_subscribe'),
+                'unsubscribeUrl' => $this->urls->generate('newsletter_unsubscribe_request'),
+                'csrfToken' => $this->tokens->getToken('newsletter')->getValue(),
+            ],
+        ];
     }
 }
 __KONIEC_PLIKU__
@@ -26164,18 +28271,6 @@ cat > 'symfony.lock' <<'__KONIEC_PLIKU__'
             "assets/react/controllers/Hello.jsx"
         ]
     },
-    "symfony/ux-turbo": {
-        "version": "3.9",
-        "recipe": {
-            "repo": "github.com/symfony/recipes",
-            "branch": "main",
-            "version": "3.7",
-            "ref": "678d2b36bb363f7d68087deb6ffec2b64733174c"
-        },
-        "files": [
-            "config/packages/ux_turbo.yaml"
-        ]
-    },
     "symfony/validator": {
         "version": "8.2",
         "recipe": {
@@ -26218,435 +28313,28 @@ cat > 'symfony.lock' <<'__KONIEC_PLIKU__'
     }
 }
 __KONIEC_PLIKU__
-mkdir -p "$(dirname 'templates/admin/index.html.twig')"
-cat > 'templates/admin/index.html.twig' <<'__KONIEC_PLIKU__'
-{% extends 'base.html.twig' %}
-
-{% block title %}Panel admina — Poziom Jeden{% endblock %}
-
-{% block body %}
-    <section class="container detail-page">
-        <h1>Panel admina</h1>
-
-        {% for label, messages in app.flashes %}
-            {% for message in messages %}
-                <p class="flash flash-{{ label }}" role="status">{{ message }}</p>
-            {% endfor %}
-        {% endfor %}
-
-        <h2>Wszystkie gry</h2>
-        <div class="react-games-manager" {{ react_component('GamesManager', props) }}></div>
-
-        <h2>Słownik typów</h2>
-        <ul class="dictionary-list">
-            {% for entry in entries %}
-                <li>
-                    <span><strong>{{ entry.label }}</strong> ({{ entry.value }})</span>
-                    <form method="post" action="{{ path('admin_dictionary_delete', {id: entry.id}) }}">
-                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('dictionary') }}">
-                        <button type="submit" class="btn btn-ghost">Usuń</button>
-                    </form>
-                </li>
-            {% endfor %}
-        </ul>
-
-        <form method="post" action="{{ path('admin_dictionary_add') }}" class="login-form">
-            <div class="field">
-                <label for="value">Nowa wartość (małe litery, cyfry, myślniki)</label>
-                <input type="text" id="value" name="value" maxlength="60" required>
-            </div>
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token('dictionary') }}">
-            <button type="submit" class="btn btn-primary">Dodaj typ</button>
-        </form>
-    </section>
-{% endblock %}
-__KONIEC_PLIKU__
-mkdir -p "$(dirname 'templates/base.html.twig')"
-cat > 'templates/base.html.twig' <<'__KONIEC_PLIKU__'
+mkdir -p "$(dirname 'templates/app.html.twig')"
+cat > 'templates/app.html.twig' <<'__KONIEC_PLIKU__'
 <!DOCTYPE html>
 <html lang="pl">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="description" content="Poziom Jeden — katalog gier niezależnych twórców.">
-        <title>{% block title %}Poziom Jeden{% endblock %}</title>
-        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><rect width=%22128%22 height=%22128%22 rx=%2228%22 fill=%22%2312101b%22/><text x=%2220%22 y=%2288%22 font-size=%2272%22 fill=%22%23ff6b4a%22 font-family=%22sans-serif%22 font-weight=%22bold%22>PJ</text></svg>">
-        {% block stylesheets %}
-            <link rel="stylesheet" href="{{ asset('styles/app.css') }}">
-        {% endblock %}
-        {% block importmap %}{{ importmap('app') }}{% endblock %}
-        {% block javascripts %}{% endblock %}
+        <title>{{ props.title }}</title>
+        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><rect width=%22128%22 height=%22128%22 rx=%2228%22 fill=%22%235C94FC%22 stroke=%22%23000%22 stroke-width=%228%22/><text x=%2220%22 y=%2288%22 font-size=%2272%22 fill=%22%23FFCC00%22 stroke=%22%23000%22 stroke-width=%224%22 font-family=%22monospace%22 font-weight=%22bold%22>PJ</text></svg>">
+        <link rel="stylesheet" href="{{ asset('styles/app.css') }}">
+        {{ importmap('app') }}
     </head>
     <body>
-        <header class="site-header">
-            <div class="container header-inner">
-                <a href="{{ path('app_home') }}" class="brand">
-                    <span class="brand-mark" aria-hidden="true">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>
-                    </span>
-                    <span>Poziom <span class="brand-accent">Jeden</span></span>
-                </a>
-                <nav class="main-nav" aria-label="Nawigacja główna">
-                    <a href="{{ path('game_index') }}">Katalog gier</a>
-                    <a href="{{ path('game_index', {sort: 'newest'}) }}">Premiery</a>
-                    {% if app.user %}
-                        <a href="{{ path('panel_index') }}">Moje gry</a>
-                        {% if is_granted('ROLE_ADMIN') %}
-                            <a href="{{ path('admin_index') }}">Panel admina</a>
-                        {% endif %}
-                        <form method="post" action="{{ path('app_logout') }}" class="logout-form">
-                            <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('logout') }}">
-                            <button type="submit">Wyloguj się</button>
-                        </form>
-                    {% else %}
-                        <a href="{{ path('app_login') }}">Zaloguj się</a>
-                    {% endif %}
-                </nav>
-                <span class="tech-badge">Symfony UX · Turbo</span>
-            </div>
-        </header>
-
-        <main class="site-main">
-            {% block body %}{% endblock %}
-        </main>
-
-        <footer class="site-footer">
-            <div class="container footer-inner">
-                <p>Poziom Jeden — katalog gier twórców. Symfony 8 · PHP 8.4 · React · Turbo Frames · AssetMapper.</p>
-                <p class="footer-muted">Brak Node.js. Czysty PHP i CSS.</p>
-            </div>
-        </footer>
+        <div id="app" {{ react_component(component, props) }}></div>
+        <noscript><p class="noscript-notice">Włącz JavaScript, aby wyświetlić interfejs Poziom Jeden.</p></noscript>
     </body>
 </html>
 __KONIEC_PLIKU__
-mkdir -p "$(dirname 'templates/game/index.html.twig')"
-cat > 'templates/game/index.html.twig' <<'__KONIEC_PLIKU__'
-{% extends 'base.html.twig' %}
-
-{% block title %}Katalog gier indie — Poziom Jeden{% endblock %}
-
-{% block body %}
-    <section class="hero">
-        <div class="container">
-            <p class="eyebrow">Niezależne gry · Kuratorski katalog</p>
-            <h1>Małe studia.<br><span class="text-accent">Wielkie światy.</span></h1>
-            <p class="hero-lead">
-                Przeglądaj wyselekcjonowane gry tworzone przez niezależnych twórców.
-                Filtry działają wewnątrz Turbo Frame — bez pełnego przeładowania strony.
-            </p>
-        </div>
-    </section>
-
-    <section class="container catalog-section">
-        <turbo-frame id="games" data-turbo-action="advance">
-            <div class="filter-panel">
-                <form method="get"
-                      action="{{ path('game_index') }}"
-                      class="filter-form"
-                      data-turbo-frame="games"
-                      data-controller="filter-form">
-                    <div class="field field-search">
-                        <label for="filter-q">Szukaj</label>
-                        <input type="search"
-                               id="filter-q"
-                               name="q"
-                               value="{{ filters.q }}"
-                               placeholder="Tytuł, opis lub twórca…"
-                               autocomplete="off"
-                               data-filter-form-target="query"
-                               data-action="input->filter-form#onQueryInput">
-                    </div>
-
-                    <div class="field">
-                        <label for="filter-type">Typ</label>
-                        <select id="filter-type"
-                                name="type"
-                                data-action="change->filter-form#submitForm">
-                            <option value="">Wszystkie typy</option>
-                            {% for item in types %}
-                                <option value="{{ item.value }}" {% if filters.type == item.value %}selected{% endif %}>
-                                    {{ item.label }} ({{ item.count }})
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-
-                    <div class="field">
-                        <label for="filter-sort">Sortuj</label>
-                        <select id="filter-sort"
-                                name="sort"
-                                data-action="change->filter-form#submitForm">
-                            {% for key, label in sorts %}
-                                <option value="{{ key }}" {% if filters.sort == key %}selected{% endif %}>{{ label }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-
-                    <div class="field field-actions">
-                        <button type="submit" class="btn btn-primary">Filtruj</button>
-                        {% if filters.q or filters.type or filters.sort != 'featured' %}
-                            <a href="{{ path('game_index') }}" class="btn btn-ghost">Wyczyść</a>
-                        {% endif %}
-                    </div>
-                </form>
-
-                <div class="type-chips" aria-label="Szybki filtr typu">
-                    {% set baseParams = {sort: filters.sort} %}
-                    {% if filters.q %}{% set baseParams = baseParams|merge({q: filters.q}) %}{% endif %}
-                    <a href="{{ path('game_index', baseParams) }}"
-                       class="chip {% if not filters.type %}chip-active{% endif %}">Wszystkie</a>
-                    {% for item in types %}
-                        <a href="{{ path('game_index', baseParams|merge({type: item.value})) }}"
-                           class="chip {% if filters.type == item.value %}chip-active{% endif %}"
-                           {% if filters.type == item.value %}aria-current="true"{% endif %}>
-                            {{ item.label }} <span class="chip-count">{{ item.count }}</span>
-                        </a>
-                    {% endfor %}
-                </div>
-            </div>
-
-            <div class="results-bar">
-                <p class="results-count">
-                    {% if total > 0 %}
-                        Znaleziono <strong>{{ total }}</strong> {{ total == 1 ? 'grę' : (total % 10 in [2, 3, 4] and total % 100 not in [12, 13, 14] ? 'gry' : 'gier') }}
-                    {% else %}
-                        Brak gier spełniających kryteria
-                    {% endif %}
-                </p>
-                {% if filters.type %}
-                    <span class="active-filter">Typ: <strong>{{ filters.type|type_label }}</strong></span>
-                {% endif %}
-            </div>
-
-            {% if games is not empty %}
-                <div class="games-grid">
-                    {% for game in games %}
-                        <article class="game-card">
-                            <a href="{{ path('game_show', {slug: game.slug}) }}" class="card-cover-link" data-turbo-frame="_top">
-                                <div class="card-cover">
-                                    <img src="{{ asset(game.coverImage) }}"
-                                         alt="Okładka gry {{ game.title }}"
-                                         loading="lazy"
-                                         width="400"
-                                         height="560">
-                                    {% if game.featured %}
-                                        <span class="badge-featured">★ Polecane</span>
-                                    {% endif %}
-                                </div>
-                            </a>
-                            <div class="card-body">
-                                <div class="card-meta">
-                                    <span class="type-list">
-                                        {% for type in game.types %}
-                                            <span class="type-pill">{{ type|type_label }}</span>
-                                        {% endfor %}
-                                    </span>
-                                    <span class="release-year">{{ game.releaseDate|date('Y') }}</span>
-                                </div>
-                                <h2 class="card-title">
-                                    <a href="{{ path('game_show', {slug: game.slug}) }}" data-turbo-frame="_top">{{ game.title }}</a>
-                                </h2>
-                                <p class="card-developer">{{ game.developer }}</p>
-                                <p class="card-tagline">{{ game.tagline }}</p>
-                                <div class="card-footer">
-                                    <a href="{{ path('game_show', {slug: game.slug}) }}" class="card-link" data-turbo-frame="_top">
-                                        Zobacz szczegóły <span aria-hidden="true">→</span>
-                                    </a>
-                                </div>
-                            </div>
-                        </article>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="empty-state">
-                    <h2>Nie znaleźliśmy takiej gry</h2>
-                    <p>Spróbuj innej frazy lub wyczyść aktywne filtry.</p>
-                    <a href="{{ path('game_index') }}" class="btn btn-primary">Pokaż wszystkie gry</a>
-                </div>
-            {% endif %}
-
-            {% if pages > 1 %}
-                <nav class="pagination" aria-label="Stronicowanie katalogu">
-                    {% set pageParams = {sort: filters.sort} %}
-                    {% if filters.q %}{% set pageParams = pageParams|merge({q: filters.q}) %}{% endif %}
-                    {% if filters.type %}{% set pageParams = pageParams|merge({type: filters.type}) %}{% endif %}
-
-                    {% if page > 1 %}
-                        <a class="page-link" href="{{ path('game_index', pageParams|merge({page: page - 1})) }}" rel="prev">← Poprzednia</a>
-                    {% else %}
-                        <span class="page-link page-disabled">← Poprzednia</span>
-                    {% endif %}
-
-                    {% for p in 1..pages %}
-                        {% if p == page %}
-                            <span class="page-link page-current" aria-current="page">{{ p }}</span>
-                        {% else %}
-                            <a class="page-link" href="{{ path('game_index', pageParams|merge({page: p})) }}">{{ p }}</a>
-                        {% endif %}
-                    {% endfor %}
-
-                    {% if page < pages %}
-                        <a class="page-link" href="{{ path('game_index', pageParams|merge({page: page + 1})) }}" rel="next">Następna →</a>
-                    {% else %}
-                        <span class="page-link page-disabled">Następna →</span>
-                    {% endif %}
-                </nav>
-            {% endif %}
-        </turbo-frame>
-    </section>
-{% endblock %}
-__KONIEC_PLIKU__
-mkdir -p "$(dirname 'templates/game/show.html.twig')"
-cat > 'templates/game/show.html.twig' <<'__KONIEC_PLIKU__'
-{% extends 'base.html.twig' %}
-
-{% block title %}{{ game.title }} — Poziom Jeden{% endblock %}
-
-{% block body %}
-    <article class="container detail-page">
-        <nav class="breadcrumbs" aria-label="Ścieżka nawigacji">
-            <a href="{{ path('game_index') }}">Katalog gier</a>
-            <span aria-hidden="true">/</span>
-            {% for type in game.types %}
-                <a href="{{ path('game_index', {type: type}) }}">{{ type|type_label }}</a>
-                <span aria-hidden="true">/</span>
-            {% endfor %}
-            <span>{{ game.title }}</span>
-        </nav>
-
-        <div class="detail-grid">
-            <div class="detail-cover">
-                <img src="{{ asset(game.coverImage) }}" alt="Okładka gry {{ game.title }}" width="400" height="560">
-            </div>
-
-            <div class="detail-info">
-                {% if game.featured %}
-                    <span class="badge-featured badge-static">★ Polecane przez redakcję</span>
-                {% endif %}
-                <h1>{{ game.title }}</h1>
-                <p class="detail-tagline">{{ game.tagline }}</p>
-
-                <dl class="detail-meta">
-                    <div>
-                        <dt>Twórca</dt>
-                        <dd>{{ game.developer }}</dd>
-                    </div>
-                    <div>
-                        <dt>Premiera</dt>
-                        <dd>{{ game.releaseDate|date('d.m.Y') }}</dd>
-                    </div>
-                    <div>
-                        <dt>Typy</dt>
-                        <dd>
-                            {% for type in game.types %}
-                                <a href="{{ path('game_index', {type: type}) }}" class="inline-link">{{ type|type_label }}</a>{% if not loop.last %},{% endif %}
-                            {% endfor %}
-                        </dd>
-                    </div>
-                </dl>
-
-                {% if game.tags is not empty %}
-                    <div class="tag-list" aria-label="Tagi">
-                        {% for tag in game.tags %}
-                            <span class="tag">{{ tag }}</span>
-                        {% endfor %}
-                    </div>
-                {% endif %}
-
-                <div class="detail-description">
-                    {% for paragraph in game.description|split("\n\n") %}
-                        {% if paragraph|trim is not empty %}
-                            <p>{{ paragraph|trim|nl2br }}</p>
-                        {% endif %}
-                    {% endfor %}
-                </div>
-
-                <div class="detail-actions">
-                    {% if game.storeUrl %}
-                        <a href="{{ game.storeUrl }}" class="btn btn-primary" target="_blank" rel="noopener noreferrer nofollow">
-                            Otwórz stronę gry ↗
-                        </a>
-                    {% endif %}
-                    <a href="{{ path('game_index') }}" class="btn btn-ghost">← Wróć do katalogu</a>
-                </div>
-            </div>
-        </div>
-
-        {% if related is not empty %}
-            <section class="related-section">
-                <h2>Więcej z typu {{ game.types|first|type_label }}</h2>
-                <div class="related-grid">
-                    {% for item in related %}
-                        <a href="{{ path('game_show', {slug: item.slug}) }}" class="related-card">
-                            <img src="{{ asset(item.coverImage) }}" alt="" width="64" height="90" loading="lazy">
-                            <div>
-                                <strong>{{ item.title }}</strong>
-                                <span>{{ item.developer }} · {{ item.releaseDate|date('Y') }}</span>
-                            </div>
-                        </a>
-                    {% endfor %}
-                </div>
-            </section>
-        {% endif %}
-    </article>
-{% endblock %}
-__KONIEC_PLIKU__
-mkdir -p "$(dirname 'templates/panel/form.html.twig')"
-cat > 'templates/panel/form.html.twig' <<'__KONIEC_PLIKU__'
-{% extends 'base.html.twig' %}
-
-{% block title %}{{ title }} — Poziom Jeden{% endblock %}
-
-{% block body %}
-    <section class="container detail-page">
-        <h1>{{ title }}</h1>
-        <div class="react-game-form" {{ react_component('GameForm', props) }}></div>
-        <p><a href="{{ path('panel_index') }}" class="btn btn-ghost">← Wróć do panelu</a></p>
-    </section>
-{% endblock %}
-__KONIEC_PLIKU__
-mkdir -p "$(dirname 'templates/panel/index.html.twig')"
-cat > 'templates/panel/index.html.twig' <<'__KONIEC_PLIKU__'
-{% extends 'base.html.twig' %}
-
-{% block title %}Moje gry — Poziom Jeden{% endblock %}
-
-{% block body %}
-    <section class="container detail-page">
-        <h1>Moje gry</h1>
-        <p><a href="{{ path('panel_game_new') }}" class="btn btn-primary">Dodaj grę</a></p>
-        <div class="react-games-manager" {{ react_component('GamesManager', props) }}></div>
-    </section>
-{% endblock %}
-__KONIEC_PLIKU__
-mkdir -p "$(dirname 'templates/security/login.html.twig')"
-cat > 'templates/security/login.html.twig' <<'__KONIEC_PLIKU__'
-{% extends 'base.html.twig' %}
-
-{% block title %}Logowanie — Poziom Jeden{% endblock %}
-
-{% block body %}
-    <section class="container detail-page">
-        <h1>Zaloguj się</h1>
-
-        {% if error %}
-            <p class="form-error" role="alert">Nieprawidłowy e-mail lub hasło.</p>
-        {% endif %}
-
-        <form method="post" action="{{ path('app_login') }}" class="login-form">
-            <div class="field">
-                <label for="email">E-mail</label>
-                <input type="email" id="email" name="email" value="{{ last_username }}" autocomplete="email" required autofocus>
-            </div>
-            <div class="field">
-                <label for="password">Hasło</label>
-                <input type="password" id="password" name="password" autocomplete="current-password" required>
-            </div>
-            <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('authenticate') }}">
-            <button type="submit" class="btn btn-primary">Zaloguj się</button>
-        </form>
-    </section>
-{% endblock %}
+mkdir -p "$(dirname 'templates/bundles/TwigBundle/Exception/error404.html.twig')"
+cat > 'templates/bundles/TwigBundle/Exception/error404.html.twig' <<'__KONIEC_PLIKU__'
+{{ include('app.html.twig', {component: 'Error404', props: error404_props()}) }}
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'tests/Application/BusTest.php')"
 cat > 'tests/Application/BusTest.php' <<'__KONIEC_PLIKU__'
@@ -26769,7 +28457,7 @@ use PHPUnit\Framework\TestCase;
 
 final class LayerDependenciesTest extends TestCase
 {
-    private const MODULES = ['Auth', 'Catalog/Dictionary', 'Catalog/Game', 'Shared'];
+    private const MODULES = ['Auth', 'Catalog/Dictionary', 'Catalog/Game', 'Newsletter', 'Shared'];
     private const HTTP = ['Symfony\Component\HttpFoundation', 'Symfony\Component\HttpKernel'];
     private const FORBIDDEN_LAYERS = [
         'Domain' => ['Application', 'Infrastructure', 'Presentation'],
@@ -26813,17 +28501,18 @@ final class LayerDependenciesTest extends TestCase
     {
         yield 'Auth' => ['Auth', ['App\Catalog']];
         yield 'Dictionary' => ['Catalog/Dictionary', ['App\Catalog\Game', 'App\Auth']];
-        yield 'Shared' => ['Shared', ['App\Auth', 'App\Catalog']];
+        yield 'Newsletter' => ['Newsletter', ['App\Auth', 'App\Catalog']];
+        yield 'Shared' => ['Shared', ['App\Auth', 'App\Catalog', 'App\Newsletter']];
     }
 
     public function testSourcesAreSplitIntoModules(): void
     {
         $source = \dirname(__DIR__, 2).'/src/';
-        $directories = [...glob($source.'{Auth,Shared}', \GLOB_ONLYDIR | \GLOB_BRACE) ?: [], ...glob($source.'Catalog/*', \GLOB_ONLYDIR) ?: []];
+        $directories = [...glob($source.'{Auth,Newsletter,Shared}', \GLOB_ONLYDIR | \GLOB_BRACE) ?: [], ...glob($source.'Catalog/*', \GLOB_ONLYDIR) ?: []];
         $modules = array_map(static fn (string $path): string => substr($path, \strlen($source)), $directories);
 
         self::assertEqualsCanonicalizing(self::MODULES, $modules);
-        self::assertCount(3, glob($source.'*', \GLOB_ONLYDIR) ?: []);
+        self::assertCount(4, glob($source.'*', \GLOB_ONLYDIR) ?: []);
     }
 
     /**
@@ -26922,10 +28611,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
+use App\Tests\Support\ReactPropsTrait;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class GameControllerTest extends WebTestCase
 {
+    use ReactPropsTrait;
+
     public function testHomeRedirectsToCatalog(): void
     {
         $client = static::createClient();
@@ -26934,68 +28626,384 @@ final class GameControllerTest extends WebTestCase
         self::assertResponseRedirects('/gry');
     }
 
-    public function testCatalogRendersGamesInsideTurboFrame(): void
+    public function testCatalogMountsReactWithThemeAssets(): void
     {
         $client = static::createClient();
-        $client->request('GET', '/gry');
+        $crawler = $client->request('GET', '/gry');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('turbo-frame#games');
-        self::assertSelectorExists('script[type="importmap"]');
-        self::assertSelectorTextContains('.results-count strong', '12');
-        // Na pierwszej stronie (9 na stronę) jest więcej niż jedna gra, ale mniej niż wszystkie 12.
-        self::assertCount(9, $client->getCrawler()->filter('.game-card'));
+        self::assertSame('Catalog', $this->reactComponent($crawler));
+        self::assertSelectorNotExists('turbo-frame#games');
+        self::assertSelectorExists('noscript');
+
+        $props = $this->reactProps($crawler);
+        self::assertCount(9, $props['games']);
+        self::assertSame(12, $props['total']);
+        self::assertSame(2, $props['pageCount']);
+        self::assertNull($props['clearUrl']);
+        // Catalog.js reads the sorts as a map of key to label.
+        self::assertSame('Tytuł A–Z', $props['sorts']['title']);
+        self::assertSame([
+            'q' => '', 'type' => '', 'sort' => 'featured',
+        ], $props['filters']);
+
+        $imports = json_decode($crawler->filter('script[type="importmap"]')->text(null, false), true)['imports'];
+        foreach (['app', '@hotwired/stimulus', '@symfony/stimulus-bundle', 'react', 'react-dom/client', '@symfony/ux-react'] as $name) {
+            self::assertArrayHasKey($name, $imports);
+            self::assertStringStartsWith('/assets/', $imports[$name]);
+        }
+        self::assertArrayNotHasKey('@hotwired/turbo', $imports);
+
+        $cssHref = $crawler->filter('link[rel="stylesheet"]')->attr('href');
+        self::assertNotNull($cssHref);
+        $client->request('GET', $cssHref);
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Type', 'text/css');
+        self::assertStringContainsString('--m-sky: #5C94FC', (string) $client->getResponse()->getContent());
+        self::assertStringNotContainsString('https://fonts.googleapis.com', (string) $client->getResponse()->getContent());
     }
 
     public function testFilterByQueryAndType(): void
     {
         $client = static::createClient();
-        $client->request('GET', '/gry', ['q' => 'Celeste']);
+        $crawler = $client->request('GET', '/gry', ['q' => 'Celeste']);
+        $props = $this->reactProps($crawler);
+        self::assertSame('Catalog', $this->reactComponent($crawler));
+        self::assertCount(1, $props['games']);
+        self::assertSame('Celeste', $props['games'][0]['title']);
+        self::assertSame(1, $props['total']);
 
-        self::assertResponseIsSuccessful();
-        self::assertCount(1, $client->getCrawler()->filter('.game-card'));
-        self::assertSelectorTextContains('.card-title', 'Celeste');
-
-        $client->request('GET', '/gry', ['type' => 'Roguelike']);
-        self::assertResponseIsSuccessful();
-        self::assertCount(3, $client->getCrawler()->filter('.game-card'));
-        self::assertSelectorTextContains('.active-filter', 'Roguelike');
-        self::assertSelectorTextContains('.chip-active .chip-count', '3');
+        $crawler = $client->request('GET', '/gry', ['type' => 'roguelike']);
+        $props = $this->reactProps($crawler);
+        self::assertCount(3, $props['games']);
+        self::assertSame('roguelike', $props['filters']['type']);
+        self::assertSame('/gry', $props['clearUrl']);
+        $active = array_values(array_filter($props['types'], static fn (array $type): bool => 'roguelike' === $type['value']));
+        self::assertCount(1, $active);
+        self::assertSame(3, $active[0]['count']);
+        self::assertSame('/gry?type=roguelike&sort=featured', $active[0]['url']);
 
         // A LIKE wildcard is not a type.
-        $client->request('GET', '/gry', ['type' => '%']);
-        self::assertSelectorExists('.empty-state');
+        $crawler = $client->request('GET', '/gry', ['type' => '%']);
+        self::assertSame(0, $this->reactProps($crawler)['total']);
     }
 
     public function testPaginationKeepsFilters(): void
     {
         $client = static::createClient();
-        $client->request('GET', '/gry', ['sort' => 'title', 'page' => 2]);
+        $crawler = $client->request('GET', '/gry', ['sort' => 'title', 'page' => 2]);
+        $props = $this->reactProps($crawler);
 
-        self::assertResponseIsSuccessful();
-        self::assertCount(3, $client->getCrawler()->filter('.game-card'));
-        self::assertSelectorExists('.page-current');
-        self::assertSame('2', trim($client->getCrawler()->filter('.page-current')->text()));
+        self::assertSame(2, $props['page']);
+        self::assertCount(3, $props['games']);
+        self::assertSame(['Stardew Valley', 'Terraria', 'Undertale'], array_column($props['games'], 'title'));
+        self::assertSame('/gry?sort=title&page=1', $props['prevUrl']);
+        self::assertNull($props['nextUrl']);
+        self::assertTrue($props['pages'][1]['current']);
+        self::assertFalse($props['pages'][0]['current']);
+
+        $crawler = $client->request('GET', '/gry', ['q' => 'the', 'type' => 'rpg', 'sort' => 'newest', 'page' => 1]);
+        $props = $this->reactProps($crawler);
+        $allChip = array_values(array_filter($props['types'], static fn (array $type): bool => 'rpg' === $type['value']));
+        self::assertSame('/gry?q=the&type=rpg&sort=newest', $allChip[0]['url']);
+        self::assertSame('/gry?q=the&sort=newest', $props['chipAllUrl']);
     }
 
     public function testGameDetailAndNotFound(): void
     {
         $client = static::createClient();
-        $client->request('GET', '/gry/hollow-knight');
+        $crawler = $client->request('GET', '/gry/hollow-knight');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('h1', 'Hollow Knight');
-        self::assertSelectorTextContains('.detail-meta', 'Team Cherry');
-        self::assertSelectorNotExists('turbo-frame#games');
+        self::assertSame('GameDetails', $this->reactComponent($crawler));
+        $props = $this->reactProps($crawler);
+        self::assertSame('Hollow Knight', $props['game']['title']);
+        self::assertSame('Team Cherry', $props['game']['developer']);
+        self::assertSame('24.02.2017', $props['game']['releaseDateDisplay']);
+        self::assertSame(['Metroidvania', 'Akcja'], array_column($props['game']['typeLinks'], 'label'));
+        self::assertSame('Więcej z typu Metroidvania', $props['relatedHeading']);
+        self::assertSame(['Hades', 'Dead Cells', 'Cuphead'], array_column($props['related'], 'title'));
 
-        $related = $client->getCrawler()->filter('.related-card strong')->each(static fn ($node): string => $node->text());
-        self::assertSame(['Hades', 'Dead Cells', 'Cuphead'], $related);
+        $crawler = $client->request('GET', '/gry/celeste');
+        self::assertSame([], $this->reactProps($crawler)['related']);
+    }
 
-        $client->request('GET', '/gry/celeste');
-        self::assertSelectorNotExists('.related-section');
+    public function testNotFoundPageMountsReact(): void
+    {
+        // The error templates are only used without debug mode.
+        $client = static::createClient(['debug' => false]);
+        $crawler = $client->request('GET', '/gry/nie-ma-takiej-gry-xyz');
 
-        $client->request('GET', '/gry/nie-ma-takiej-gry-xyz');
         self::assertResponseStatusCodeSame(404);
+        self::assertSame('Error404', $this->reactComponent($crawler));
+        self::assertSame('/gry', $this->reactProps($crawler)['searchUrl']);
+    }
+
+    public function testGuestHeaderOffersLoginOnly(): void
+    {
+        $client = static::createClient();
+        $props = $this->reactProps($client->request('GET', '/gry'));
+
+        self::assertSame('/login', $props['loginUrl']);
+        self::assertNull($props['panelUrl']);
+        self::assertNull($props['adminUrl']);
+        self::assertNull($props['logoutUrl']);
+    }
+
+    public function testCatalogComponentsUsePlainEsModules(): void
+    {
+        $dir = static::getContainer()->getParameter('kernel.project_dir').'/assets/react/controllers';
+        $files = glob($dir.'/*.js');
+        self::assertNotEmpty($files);
+
+        foreach ($files as $file) {
+            $source = (string) file_get_contents($file);
+            self::assertStringContainsString('React.createElement', $source, $file);
+            self::assertStringNotContainsString('@hotwired/turbo', $source, $file);
+        }
+    }
+
+    public function testCatalogProps(): void
+    {
+        $client = static::createClient();
+        $props = $this->reactProps($client->request('GET', '/gry', ['q' => 'Celeste']));
+
+        $card = $props['games'][0];
+        self::assertStringStartsWith('/assets/images/covers/celeste-', $card['coverUrl']);
+        unset($card['coverUrl']);
+        self::assertSame([
+            'title' => 'Celeste',
+            'slug' => 'celeste',
+            'tagline' => $card['tagline'],
+            'developer' => 'Extremely OK Games',
+            'types' => ['platformer'],
+            'typeLabels' => ['Platformówka'],
+            'releaseYear' => '2018',
+            'detailUrl' => '/gry/celeste',
+            'featured' => true,
+        ], $card);
+        self::assertSame([['page' => 1, 'url' => '/gry?q=Celeste&sort=featured&page=1', 'current' => true]], $props['pages']);
+        self::assertNull($props['prevUrl']);
+        self::assertNull($props['nextUrl']);
+        self::assertSame('/gry', $props['clearUrl']);
+        self::assertSame('Katalog gier indie — Poziom Jeden', $props['title']);
+        self::assertSame('/', $props['homeUrl']);
+        self::assertSame('/gry', $props['catalogUrl']);
+        self::assertSame('/gry?sort=newest', $props['newestUrl']);
+        self::assertNull($props['logoutToken']);
+        self::assertNull($props['username']);
+        self::assertFalse($props['isAdmin']);
+
+        $props = $this->reactProps($client->request('GET', '/gry'));
+        self::assertNull($props['prevUrl']);
+        self::assertSame('/gry?sort=featured&page=2', $props['nextUrl']);
+        self::assertSame([1, 2], array_column($props['pages'], 'page'));
+        self::assertNull($this->reactProps($client->request('GET', '/gry', ['sort' => 'featured']))['clearUrl']);
+        self::assertSame('/gry', $this->reactProps($client->request('GET', '/gry', ['sort' => 'title']))['clearUrl']);
+    }
+
+    public function testGameDetailsProps(): void
+    {
+        $client = static::createClient();
+        $props = $this->reactProps($client->request('GET', '/gry/hollow-knight'));
+
+        self::assertSame('Hollow Knight — Poziom Jeden', $props['title']);
+        self::assertSame([
+            ['value' => 'metroidvania', 'label' => 'Metroidvania', 'url' => '/gry?type=metroidvania'],
+            ['value' => 'action', 'label' => 'Akcja', 'url' => '/gry?type=action'],
+        ], $props['game']['typeLinks']);
+        self::assertSame([
+            ['label' => 'Katalog gier', 'url' => '/gry'],
+            ['label' => 'Metroidvania', 'url' => '/gry?type=metroidvania'],
+            ['label' => 'Akcja', 'url' => '/gry?type=action'],
+            ['label' => 'Hollow Knight', 'url' => null],
+        ], $props['breadcrumbs']);
+        self::assertSame('2017-02-24', $props['game']['releaseDate']);
+        self::assertSame('hollow-knight', $props['game']['slug']);
+        self::assertNotEmpty($props['game']['tagline']);
+        self::assertTrue($props['game']['featured']);
+        self::assertContains('Soulslike', $props['game']['tags']);
+        self::assertCount(2, $props['game']['descriptionParagraphs']);
+        self::assertStringStartsWith('/assets/images/covers/hollow-knight-', $props['game']['coverUrl']);
+        self::assertArrayHasKey('storeUrl', $props['game']);
+
+        $related = $props['related'][0];
+        self::assertStringStartsWith('/assets/images/covers/hades-', $related['coverUrl']);
+        unset($related['coverUrl']);
+        self::assertSame(['title' => 'Hades', 'developer' => 'Supergiant Games', 'releaseYear' => '2020', 'detailUrl' => '/gry/hades'], $related);
+
+        self::assertNull($this->reactProps($client->request('GET', '/gry/celeste'))['relatedHeading']);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Controller/NewsletterControllerTest.php')"
+cat > 'tests/Controller/NewsletterControllerTest.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use App\Newsletter\Domain\Entity\Subscriber;
+use App\Newsletter\Domain\Repository\SubscriberRepositoryInterface;
+use App\Tests\Support\DatabaseTransaction;
+use App\Tests\Support\ReactPropsTrait;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Mime\Email;
+
+final class NewsletterControllerTest extends WebTestCase
+{
+    use DatabaseTransaction;
+    use ReactPropsTrait;
+
+    private KernelBrowser $client;
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        $this->client = static::createClient([], ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
+        // one kernel for the whole test, so that the transaction stays open
+        $this->client->disableReboot();
+        static::getContainer()->get('cache.rate_limiter')->clear();
+        $this->beginTransaction();
+    }
+
+    public function testEveryPageOffersTheNewsletter(): void
+    {
+        $props = $this->reactProps($this->client->request('GET', '/gry'));
+
+        self::assertSame(['subscribeUrl' => '/newsletter', 'unsubscribeUrl' => '/newsletter/wypisz', 'csrfToken' => 'csrf-token'], $props['newsletter']);
+    }
+
+    public function testSubscribeConfirmAndUnsubscribe(): void
+    {
+        $this->post('/newsletter', ' Gracz@Example.com ');
+        self::assertResponseIsSuccessful();
+        $answer = $this->client->getResponse()->getContent();
+        self::assertEmailCount(1);
+        self::assertEmailAddressContains($this->email(), 'To', 'gracz@example.com');
+        self::assertEmailAddressContains($this->email(), 'From', 'newsletter@poziomjeden.pl');
+
+        $token = $this->subscriber('gracz@example.com')->getToken();
+        self::assertEmailTextBodyContains($this->email(), '/newsletter/potwierdz/'.$token);
+
+        // Opening the link changes nothing, because mail scanners open links.
+        $props = $this->reactProps($this->client->request('GET', '/newsletter/potwierdz/'.$token));
+        self::assertSame('NewsletterPage', $this->reactComponent($this->client->getCrawler()));
+        self::assertSame('Potwierdzam zapis', $props['buttonLabel']);
+        self::assertSame('/newsletter/potwierdz/'.$token, $props['actionUrl']);
+        self::assertStringContainsString('gracz@example.com', $props['message']);
+        self::assertFalse($this->subscriber('gracz@example.com')->isConfirmed());
+
+        $this->submit('/newsletter/potwierdz/'.$token);
+        self::assertResponseIsSuccessful();
+        self::assertTrue($this->subscriber('gracz@example.com')->isConfirmed());
+        self::assertEmailCount(2);
+        self::assertEmailTextBodyContains($this->email(), '/newsletter/wypisz/'.$token);
+
+        $this->submit('/newsletter/potwierdz/'.$token);
+        self::assertEmailCount(2);
+
+        // The same answer for a confirmed address, which gets an unsubscribe link.
+        $this->post('/newsletter', 'gracz@example.com');
+        self::assertSame($answer, $this->client->getResponse()->getContent());
+        self::assertEmailCount(3);
+        self::assertEmailTextBodyContains($this->email(), '/newsletter/wypisz/'.$token);
+
+        $props = $this->reactProps($this->client->request('GET', '/newsletter/wypisz/'.$token));
+        self::assertSame('Wypisz mnie', $props['buttonLabel']);
+        self::assertSame('/newsletter/wypisz/'.$token, $props['actionUrl']);
+        self::assertNotNull($this->find('gracz@example.com'));
+
+        $this->submit('/newsletter/wypisz/'.$token);
+        self::assertResponseIsSuccessful();
+        self::assertNull($this->find('gracz@example.com'));
+
+        $this->client->request('GET', '/newsletter/wypisz/'.$token);
+        self::assertResponseStatusCodeSame(404);
+        $this->submit('/newsletter/potwierdz/'.$token);
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testUnsubscribeRequestDoesNotRevealTheList(): void
+    {
+        $this->post('/newsletter', 'gracz@example.com');
+
+        $this->post('/newsletter/wypisz', 'gracz@example.com');
+        $answer = $this->client->getResponse()->getContent();
+        self::assertEmailTextBodyContains($this->email(), '/newsletter/wypisz/');
+
+        $this->post('/newsletter/wypisz', 'obcy@example.com');
+        self::assertSame($answer, $this->client->getResponse()->getContent());
+        self::assertEmailCount(2);
+    }
+
+    public function testInvalidAddressAndToken(): void
+    {
+        $this->post('/newsletter', 'abc');
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('poprawny adres', json_decode((string) $this->client->getResponse()->getContent(), true)['message']);
+        self::assertEmailCount(0);
+
+        $this->client->request('POST', '/newsletter', ['email' => 'gracz@example.com', '_csrf_token' => 'wrong']);
+        self::assertResponseStatusCodeSame(403);
+        self::assertNull($this->find('gracz@example.com'));
+    }
+
+    public function testLinksIgnoreTheHostHeader(): void
+    {
+        $this->client->request('POST', '/newsletter', ['email' => 'gracz@example.com', '_csrf_token' => 'csrf-token'], server: ['HTTP_HOST' => 'evil.example', 'HTTP_SEC_FETCH_SITE' => 'same-origin']);
+
+        self::assertStringNotContainsString('evil.example', (string) $this->email()->getTextBody());
+    }
+
+    public function testRateLimit(): void
+    {
+        for ($i = 0; $i < 5; ++$i) {
+            $this->post('/newsletter', 'gracz@example.com');
+            self::assertResponseIsSuccessful();
+        }
+
+        $this->post('/newsletter', 'gracz@example.com');
+        self::assertResponseStatusCodeSame(429);
+        self::assertEmailCount(5);
+    }
+
+    private function post(string $url, string $email): void
+    {
+        $this->submit($url, ['email' => $email]);
+    }
+
+    /**
+     * @param array<string, string> $fields
+     */
+    private function submit(string $url, array $fields = []): void
+    {
+        $this->client->request('POST', $url, $fields + ['_csrf_token' => 'csrf-token']);
+    }
+
+    /** The last message sent during the test. */
+    private function email(): Email
+    {
+        $messages = self::getMailerMessages();
+        $message = end($messages);
+        self::assertInstanceOf(Email::class, $message);
+
+        return $message;
+    }
+
+    private function find(string $email): ?Subscriber
+    {
+        return static::getContainer()->get(SubscriberRepositoryInterface::class)->findByEmail($email);
+    }
+
+    private function subscriber(string $email): Subscriber
+    {
+        $subscriber = $this->find($email);
+        self::assertNotNull($subscriber);
+
+        return $subscriber;
     }
 }
 __KONIEC_PLIKU__
@@ -27010,6 +29018,7 @@ namespace App\Tests\Controller;
 use App\Auth\Domain\Repository\UserRepositoryInterface;
 use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
 use App\Tests\Support\DatabaseTransaction;
+use App\Tests\Support\ReactPropsTrait;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -27017,6 +29026,7 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 final class PanelTest extends WebTestCase
 {
     use DatabaseTransaction;
+    use ReactPropsTrait;
 
     private KernelBrowser $client;
 
@@ -27045,21 +29055,27 @@ final class PanelTest extends WebTestCase
     {
         $this->logIn('dev');
         $crawler = $this->client->request('GET', '/panel');
+        self::assertSame('Panel', $this->reactComponent($crawler));
         $imports = json_decode($crawler->filter('script[type="importmap"]')->text(null, false), true)['imports'];
 
         foreach (['react', 'react-dom/client', '@symfony/ux-react'] as $name) {
             self::assertStringStartsWith('/assets/', $imports[$name]);
         }
+        self::assertArrayNotHasKey('@hotwired/turbo', $imports);
     }
 
     public function testPanelShowsOnlyOwnGames(): void
     {
         $this->logIn('dev');
-        $props = $this->props('/panel', '.react-games-manager');
+        $props = $this->props('/panel');
 
+        self::assertSame('Panel', $this->reactComponent($this->client->getCrawler()));
         self::assertEqualsCanonicalizing(['Celeste', 'Cuphead', 'Dead Cells', 'Stardew Valley'], array_column($props['games'], 'title'));
-        self::assertSelectorExists('.logout-form');
-        self::assertSelectorNotExists('a[href="/admin"]');
+        self::assertNotEmpty($props['logoutToken']);
+        self::assertSame('/panel', $props['panelUrl']);
+        self::assertNull($props['loginUrl']);
+        self::assertNull($props['adminUrl']);
+        self::assertFalse($props['isAdmin']);
 
         $this->client->request('GET', '/admin');
         self::assertResponseStatusCodeSame(403);
@@ -27070,7 +29086,11 @@ final class PanelTest extends WebTestCase
     public function testCreateUpdateDelete(): void
     {
         $this->logIn('dev');
-        $token = $this->props('/panel/gry/nowa', '.react-game-form')['csrfToken'];
+        $props = $this->props('/panel/gry/nowa');
+        self::assertSame('GameForm', $this->reactComponent($this->client->getCrawler()));
+        self::assertSame('Nowa gra', $props['heading']);
+        self::assertSame('/panel', $props['backUrl']);
+        $token = $props['csrfToken'];
 
         $this->client->request('POST', '/panel/api/gry', $this->fields());
         self::assertResponseStatusCodeSame(403);
@@ -27113,7 +29133,7 @@ final class PanelTest extends WebTestCase
     public function testInvalidCover(): void
     {
         $this->logIn('dev');
-        $token = $this->props('/panel/gry/nowa', '.react-game-form')['csrfToken'];
+        $token = $this->props('/panel/gry/nowa')['csrfToken'];
         file_put_contents($text = tempnam(sys_get_temp_dir(), 'cover'), 'text');
 
         $this->client->request('POST', '/panel/api/gry', ['_csrf_token' => $token] + $this->fields(), ['coverImage' => new UploadedFile($text, 'cover.txt', 'text/plain', null, true)]);
@@ -27125,15 +29145,17 @@ final class PanelTest extends WebTestCase
     public function testForeignGameAndAdmin(): void
     {
         $this->logIn('dev');
-        $token = $this->props('/panel/gry/nowa', '.react-game-form')['csrfToken'];
+        $token = $this->props('/panel/gry/nowa')['csrfToken'];
         $this->client->request('POST', '/panel/api/gry/'.$this->gameId('hollow-knight').'/usun', ['_csrf_token' => $token]);
         self::assertResponseStatusCodeSame(403);
         self::assertResponseHeaderSame('Content-Type', 'application/json');
 
         $this->logIn('admin');
-        $props = $this->props('/admin', '.react-games-manager');
+        $props = $this->props('/admin');
+        self::assertSame('Admin', $this->reactComponent($this->client->getCrawler()));
         self::assertCount(12, $props['games']);
         self::assertTrue($props['isAdmin']);
+        self::assertNotEmpty($props['entries']);
         $this->client->request('POST', '/panel/api/gry/'.$this->gameId('celeste'), ['_csrf_token' => $props['csrfToken'], 'slug' => 'celeste'] + $this->fields());
         self::assertResponseStatusCodeSame(200);
     }
@@ -27141,26 +29163,83 @@ final class PanelTest extends WebTestCase
     public function testDictionary(): void
     {
         $this->logIn('admin');
-        $this->client->request('GET', '/admin');
-        $this->client->submitForm('Dodaj typ', ['value' => 'survival']);
-        $this->client->followRedirect();
-        self::assertSelectorTextContains('.dictionary-list', 'Survival');
+        $props = $this->props('/admin');
+        $token = $props['dictionaryCsrfToken'];
 
-        $this->client->submitForm('Dodaj typ', ['value' => 'action']);
+        $this->client->request('POST', $props['dictionaryAddUrl'], ['value' => 'survival', '_csrf_token' => $token]);
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-error', 'już istnieje');
+        $props = $this->reactProps($this->client->getCrawler());
+        self::assertContains('Survival', array_column($props['entries'], 'label'));
+        self::assertContains('Dodano wartość do słownika.', $props['flashes']['success'] ?? []);
 
-        $delete = fn (string $value) => $this->client->submit($this->client->getCrawler()->filterXPath('//li[contains(., "('.$value.')")]//form')->form());
-        $delete('roguelike');
+        $this->client->request('POST', $props['dictionaryAddUrl'], ['value' => 'action', '_csrf_token' => $token]);
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-error', 'używana w grach');
+        $props = $this->reactProps($this->client->getCrawler());
+        self::assertNotEmpty($props['flashes']['error'] ?? []);
+        self::assertStringContainsString('już istnieje', implode(' ', $props['flashes']['error']));
 
-        $delete('survival');
+        $deleteUrl = $this->dictionaryDeleteUrl($props, 'roguelike');
+        $this->client->request('POST', $deleteUrl, ['_csrf_token' => $token]);
         $this->client->followRedirect();
-        self::assertSelectorTextNotContains('.dictionary-list', 'Survival');
+        $props = $this->reactProps($this->client->getCrawler());
+        self::assertStringContainsString('używana w grach', implode(' ', $props['flashes']['error'] ?? []));
+
+        $deleteUrl = $this->dictionaryDeleteUrl($props, 'survival');
+        $this->client->request('POST', $deleteUrl, ['_csrf_token' => $token]);
+        $this->client->followRedirect();
+        $props = $this->reactProps($this->client->getCrawler());
+        self::assertNotContains('Survival', array_column($props['entries'], 'label'));
 
         $this->client->request('POST', '/admin/slownik', ['value' => 'survival', '_csrf_token' => 'wrong']);
         self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testPanelAndAdminProps(): void
+    {
+        $this->logIn('dev');
+        $props = $this->props('/panel');
+        self::assertSame('Panel twórcy — Poziom Jeden', $props['title']);
+        self::assertSame('dev@poziomjeden.pl', $props['username']);
+        self::assertSame('/logout', $props['logoutUrl']);
+        self::assertSame('/panel/gry/nowa', $props['newUrl']);
+        self::assertSame('/panel/api/gry', $props['listUrl']);
+
+        $id = $this->gameId('celeste');
+        $celeste = array_column($props['games'], null, 'slug')['celeste'];
+        self::assertStringStartsWith('/assets/images/covers/celeste-', $celeste['coverUrl']);
+        self::assertSame('/gry/celeste', $celeste['viewUrl']);
+        self::assertSame('/panel/gry/'.$id.'/edycja', $celeste['editUrl']);
+        self::assertSame('/panel/api/gry/'.$id.'/usun', $celeste['deleteUrl']);
+
+        $form = $this->props('/panel/gry/'.$id.'/edycja');
+        self::assertSame('Edycja: Celeste — Poziom Jeden', $form['title']);
+        self::assertSame('Edycja: Celeste', $form['heading']);
+        self::assertSame('/panel', $form['backUrl']);
+        self::assertSame('/panel/api/gry/'.$id, $form['submitUrl']);
+        self::assertSame('celeste', $form['game']['slug']);
+
+        $form = $this->props('/panel/gry/nowa');
+        self::assertNull($form['game']);
+        self::assertSame('/panel/api/gry', $form['submitUrl']);
+        self::assertSame('Nowa gra — Poziom Jeden', $form['title']);
+
+        $this->logIn('admin');
+        $props = $this->props('/admin');
+        self::assertSame('Panel administratora — Poziom Jeden', $props['title']);
+        self::assertSame('/admin', $props['adminUrl']);
+        self::assertSame('/admin/slownik', $props['dictionaryAddUrl']);
+        $action = array_column($props['entries'], null, 'value')['action'];
+        self::assertSame('type', $action['key']);
+        self::assertSame('Akcja', $action['label']);
+        self::assertSame('/admin/slownik/'.$action['id'].'/usun', $action['deleteUrl']);
+    }
+
+    private function dictionaryDeleteUrl(array $props, string $value): string
+    {
+        $entries = array_values(array_filter($props['entries'], static fn (array $entry): bool => $entry['value'] === $value));
+        self::assertCount(1, $entries);
+
+        return $entries[0]['deleteUrl'];
     }
 
     private function logIn(string $name): void
@@ -27173,19 +29252,28 @@ final class PanelTest extends WebTestCase
         return static::getContainer()->get(GameRepositoryInterface::class)->findBySlug($slug)->getId()->toRfc4122();
     }
 
-    private function props(string $url, string $selector): array
+    /**
+     * @return array<string, mixed>
+     */
+    private function props(string $url): array
     {
-        $crawler = $this->client->request('GET', $url);
+        $this->client->request('GET', $url);
         self::assertResponseIsSuccessful();
 
-        return json_decode($crawler->filter($selector)->attr('data-symfony--ux-react--react-props-value'), true, flags: \JSON_THROW_ON_ERROR);
+        return $this->reactProps($this->client->getCrawler());
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function json(): array
     {
         return json_decode($this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function fields(): array
     {
         return ['title' => 'New game', 'slug' => 'new-game', 'tagline' => 'Tagline', 'description' => 'Description', 'developer' => 'Developer', 'types' => ['action'], 'releaseDate' => '2026-01-02'];
@@ -27200,11 +29288,14 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
+use App\Tests\Support\ReactPropsTrait;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class SecurityControllerTest extends WebTestCase
 {
+    use ReactPropsTrait;
+
     public function testLoginAndLogout(): void
     {
         $client = static::createClient([], ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
@@ -27212,8 +29303,11 @@ final class SecurityControllerTest extends WebTestCase
 
         self::assertResponseRedirects('/panel');
 
-        $client->request('GET', '/login');
+        $crawler = $client->request('GET', '/login');
         self::assertNotNull(static::getContainer()->get('security.token_storage')->getToken());
+        $props = $this->reactProps($crawler);
+        self::assertSame('Login', $this->reactComponent($crawler));
+        self::assertNotEmpty($props['logoutToken']);
 
         $client->request('POST', '/logout', ['_csrf_token' => 'csrf-token']);
 
@@ -27228,13 +29322,27 @@ final class SecurityControllerTest extends WebTestCase
 
         self::assertResponseRedirects('/login');
         $client->followRedirect();
-        self::assertSelectorExists('.form-error');
+        $props = $this->reactProps($client->getCrawler());
+        self::assertSame('Login', $this->reactComponent($client->getCrawler()));
+        self::assertSame('Nieprawidłowy e-mail lub hasło.', $props['error']);
+        self::assertSame('dev@poziomjeden.pl', $props['lastUsername']);
     }
 
     private function submitLogin(KernelBrowser $client, string $password): void
     {
-        $client->request('GET', '/login');
-        $client->submitForm('Zaloguj się', ['email' => 'dev@poziomjeden.pl', 'password' => $password]);
+        $crawler = $client->request('GET', '/login');
+        self::assertSame('Login', $this->reactComponent($crawler));
+        $props = $this->reactProps($crawler);
+        self::assertNotEmpty($props['csrfToken']);
+        self::assertSame('Logowanie — Poziom Jeden', $props['title']);
+        self::assertSame('/login', $props['loginUrl']);
+        self::assertNull($props['error']);
+
+        $client->request('POST', '/login', [
+            'email' => 'dev@poziomjeden.pl',
+            'password' => $password,
+            '_csrf_token' => $props['csrfToken'],
+        ]);
     }
 }
 __KONIEC_PLIKU__
@@ -27407,6 +29515,38 @@ trait DatabaseTransaction
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Support/ReactPropsTrait.php')"
+cat > 'tests/Support/ReactPropsTrait.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Support;
+
+use Symfony\Component\DomCrawler\Crawler;
+
+/**
+ * Reads the component name and JSON props mounted by react_component().
+ */
+trait ReactPropsTrait
+{
+    private function reactComponent(Crawler $crawler): string
+    {
+        return (string) $crawler->filter('#app')->attr('data-symfony--ux-react--react-component-value');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function reactProps(Crawler $crawler): array
+    {
+        $raw = $crawler->filter('#app')->attr('data-symfony--ux-react--react-props-value');
+        self::assertNotNull($raw, 'The React props attribute is missing.');
+
+        return json_decode($raw, true, flags: \JSON_THROW_ON_ERROR);
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'tests/bootstrap.php')"
 cat > 'tests/bootstrap.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -27438,6 +29578,7 @@ new_secret() { python3 -c 'import secrets; print(secrets.token_hex(16))'; }
 
 set_env .env HTTP_PORT "$HTTP_PORT"
 set_env .env DB_PORT "$DB_PORT"
+set_env .env MAILPIT_PORT "$MAILPIT_PORT"
 set_env .env USER_ID "$USER_ID"
 set_env .env GROUP_ID "$GROUP_ID"
 sed -i "s|@127.0.0.1:[0-9]*/|@127.0.0.1:${DB_PORT}/|" .env
