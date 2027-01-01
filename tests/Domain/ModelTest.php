@@ -29,12 +29,34 @@ final class ModelTest extends KernelTestCase
         self::assertSame(['action' => 5, 'metroidvania' => 2, 'platformer' => 1, 'roguelike' => 3, 'rpg' => 2, 'simulation' => 3, 'strategy' => 1], $counts);
     }
 
-    public function testUserHasFourFieldsAndTheDefaultRole(): void
+    public function testUserHasRequiredFieldsAndTheDefaultRole(): void
     {
         $properties = array_map(static fn (\ReflectionProperty $p): string => $p->getName(), (new \ReflectionClass(User::class))->getProperties());
 
-        self::assertEqualsCanonicalizing(['id', 'email', 'password', 'roles'], $properties);
+        self::assertEqualsCanonicalizing(['id', 'email', 'password', 'roles', 'activationToken', 'activationExpiresAt', 'activatedAt'], $properties);
         self::assertSame(['ROLE_ADMIN', 'ROLE_USER'], (new User())->setRoles(['ROLE_ADMIN'])->getRoles());
+    }
+
+    public function testUserActivationState(): void
+    {
+        $user = new User();
+
+        self::assertFalse($user->isActivated());
+        self::assertNull($user->getActivationToken());
+
+        $now = new \DateTimeImmutable('2027-01-01 12:00:00');
+        $token = $user->beginActivation($now);
+        self::assertSame(64, \strlen($token));
+        self::assertSame($token, $user->getActivationToken());
+        self::assertSame($token, $user->beginActivation($now->modify('+1 hour')));
+        self::assertFalse($user->isActivationExpired($now->modify('+24 hours')));
+        self::assertTrue($user->isActivationExpired($now->modify('+25 hours')));
+        self::assertNotSame($token, $user->beginActivation($now->modify('+25 hours')));
+        self::assertFalse($user->isActivated());
+
+        $user->activate(new \DateTimeImmutable('2027-01-01'));
+        self::assertTrue($user->isActivated());
+        self::assertNull($user->getActivationToken());
     }
 
     public function testSettersRemoveDuplicates(): void

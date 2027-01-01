@@ -21,6 +21,7 @@ services:
       COMPOSER_ALLOW_SUPERUSER: "1"
       DATABASE_URL: "postgresql://app:local_dev_password@database:5432/game_catalog?serverVersion=16&charset=utf8"
       MAILER_DSN: "smtp://mailpit:1025"
+      S3_ENDPOINT: "http://s3:8333"
       DEFAULT_URI: "http://localhost:${HTTP_PORT:-8080}"
     depends_on:
       database:
@@ -41,6 +42,14 @@ services:
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8026}:8025"
 
+  # S3-compatible storage of screenshots and videos
+  s3:
+    image: chrislusf/seaweedfs:4.60
+    command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json
+    volumes:
+      - s3_data:/data
+      - ./docker/s3/s3.json:/etc/seaweedfs/s3.json:ro
+
   database:
     image: postgres:16-alpine
     environment:
@@ -60,3 +69,4 @@ services:
 
 volumes:
   database_data:
+  s3_data:

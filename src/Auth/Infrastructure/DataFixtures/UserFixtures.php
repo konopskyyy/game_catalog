@@ -27,6 +27,7 @@ class UserFixtures extends Fixture
         foreach ($accounts as $email => [$password, $roles]) {
             $user = (new User())->setEmail($email)->setRoles($roles);
             $user->setPassword($this->hasher->hashPassword($user, $password));
+            $user->activate(new \DateTimeImmutable());
             $manager->persist($user);
             $this->addReference($email, $user);
         }

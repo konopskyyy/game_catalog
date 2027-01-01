@@ -129,16 +129,25 @@ Projekt SHALL zawierać katalog `openspec/` z plikiem `config.yaml` (`schema: sp
 - **WHEN** asystent OpenCode otwiera katalog projektu
 - **THEN** w `.agents/skills/` dostępne są skille przepływów OpenSpec (`openspec-propose`, `openspec-apply-change`, `openspec-update-change`, `openspec-sync-specs`, `openspec-archive-change`, `openspec-explore` oraz `openspec`), a sekcja OpenSpec opisuje pracę z nimi po polsku w `AGENTS.md` i `README.md`
 
-### Requirement: Stack Docker Compose z usługami php, nginx, database i mailpit
+### Requirement: Stack Docker Compose z usługami php, nginx, database, mailpit i s3
 
-Plik `compose.yaml` (projekt `game_catalog`) SHALL definiować cztery usługi: `php` (obraz z `php:8.4-fpm` i Composerem 2, katalog `.:/app`), `nginx` (`nginx:1.27-alpine`, FastCGI do `php:9000`, `root /app/public`), `mailpit` (lokalna skrzynka, podgląd na `127.0.0.1:${MAILPIT_PORT:-8026}`) i `database` (`postgres:16-alpine` z healthcheckiem `pg_isready` i wolumenem `database_data`).
+Plik `compose.yaml` (projekt `game_catalog`) SHALL definiować pięć usług: `s3` (`chrislusf/seaweedfs`, magazyn screenów i wideo), `php` (obraz z `php:8.4-fpm` i Composerem 2, katalog `.:/app`), `nginx` (`nginx:1.27-alpine`, FastCGI do `php:9000`, `root /app/public`), `mailpit` (lokalna skrzynka, podgląd na `127.0.0.1:${MAILPIT_PORT:-8026}`) i `database` (`postgres:16-alpine` z healthcheckiem `pg_isready` i wolumenem `database_data`).
 
 #### Scenario: Uruchomienie i stan zdrowia kontenerów
 
 - **WHEN** wykonane zostanie `docker compose up -d --wait`
-- **THEN** kontenery `php`, `nginx`, `mailpit` i `database` uruchamiają się, a usługa `database` osiąga stan `healthy`
+- **THEN** kontenery `php`, `nginx`, `mailpit`, `database` i `s3` uruchamiają się, a usługa `database` osiąga stan `healthy`
 
 #### Scenario: Routing żądań i serwowanie dynamicznych assetów przez Nginx
 
 - **WHEN** Nginx otrzyma żądanie strony HTML lub logicznego URL assetu AssetMappera, którego plik nie istnieje fizycznie w `public/`
 - **THEN** reguły `try_files` przekazują żądanie do `/index.php`, dzięki czemu zarówno strony, jak i CSS/JS w trybie `dev` zwracają kod `200`
+
+### Requirement: Lokalny magazyn S3
+
+`compose.yaml` SHALL uruchamiać usługę `s3` zgodną z S3. nginx SHALL udostępniać pliki pod `/media/` tylko do odczytu.
+
+#### Scenario: Anonimowy zapis
+
+- **WHEN** klient wyśle `PUT` pod `/media/`
+- **THEN** serwer odpowiada kodem `403`.

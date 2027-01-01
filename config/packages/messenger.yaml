@@ -7,6 +7,7 @@ messenger:
         command.bus:
             middleware:
                 - validation
+                - App\Shared\Infrastructure\Messenger\ValidateMessageMiddleware
                 - doctrine_transaction
             unwrap_exceptions: true
         query.bus:

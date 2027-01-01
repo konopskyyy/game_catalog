@@ -57,10 +57,6 @@
     <PossiblyNullArrayOffset>
       <code><![CDATA[self::EXTENSIONS]]></code>
     </PossiblyNullArrayOffset>
-    <TaintedFile>
-      <code><![CDATA[copy($file->getPathname(), $this->publicDir.'/'.$path)]]></code>
-      <code><![CDATA[unlink($file)]]></code>
-    </TaintedFile>
   </file>
   <file src="src/Catalog/Game/Presentation/Controller/PanelGameController.php">
     <ArgumentTypeCoercion>

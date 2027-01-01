@@ -151,6 +151,8 @@ final class PanelGameController extends AbstractController
             'storeUrl' => $text('storeUrl') ?: null,
             'featured' => $data->getBoolean('featured'),
             'coverImage' => $request->files->get('coverImage'),
+            'media' => array_values($request->files->all('media')),
+            'removedMedia' => $list('removeMedia'),
         ];
     }
 

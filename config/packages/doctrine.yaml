@@ -35,6 +35,18 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Newsletter/Domain/Entity'
                 prefix: 'App\Newsletter\Domain\Entity'
                 alias: Newsletter
+            Legal:
+                is_bundle: false
+                type: attribute
+                dir: '%kernel.project_dir%/src/Legal/Domain/Entity'
+                prefix: 'App\Legal\Domain\Entity'
+                alias: Legal
+            Settings:
+                is_bundle: false
+                type: attribute
+                dir: '%kernel.project_dir%/src/Settings/Domain/Entity'
+                prefix: 'App\Settings\Domain\Entity'
+                alias: Settings
 
 when@test:
     doctrine:

@@ -20,6 +20,7 @@ security:
             lazy: true
             provider: users
             user_checker_on_refresh: true
+            user_checker: App\Auth\Infrastructure\Security\UserChecker
             entry_point: App\Auth\Infrastructure\Security\EntryPoint
             form_login:
                 login_path: app_login
@@ -43,6 +44,9 @@ security:
     access_control:
         - { path: ^/admin, roles: ROLE_ADMIN }
         - { path: ^/panel, roles: ROLE_USER }
+        - { path: '^/gry/[a-z0-9-]+/ocena$', roles: ROLE_USER }
+        - { path: '^/gry/[a-z0-9-]+/komentarze$', roles: ROLE_USER }
+        - { path: '^/gry/[a-z0-9-]+/komentarze/[^/]+/usun$', roles: ROLE_USER }
 
 when@test:
     security:

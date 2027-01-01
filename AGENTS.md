@@ -134,16 +134,21 @@ Projekt prowadzi specyfikację zachowania w **OpenSpec** (schemat `spec-driven`)
 - `openspec/specs/szczegoly-gry/spec.md` — `/gry/{slug}`, metadane, opis, link sklepu, podobne gry, błąd 404.
 - `openspec/specs/turbo-stimulus-i-assety/spec.md` — cały interfejs w React, debounce i fokus wyszukiwarki, Importmap/AssetMapper bez Node.js, stylówka Poziom Jeden.
 - `openspec/specs/model-i-dane-gier/spec.md` — encja `Game` (`types`, `owner`) i tabela `games`, walidacje, migracje, baza testowa `_test`, 12 gier z fixtures, okładki SVG, testy WebTestCase.
-- `openspec/specs/architektura-cqrs/spec.md` — moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth`, `src/Shared` i ich warstwy, szyny `command.bus` i `query.bus`, komendy CLI.
-- `openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md` — encja `User`, `/login`, `/logout`, role i uprawnienia do gier.
+- `openspec/specs/architektura-cqrs/spec.md` — moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth`, `src/Legal`, `src/Blog`, `src/Settings`, `src/Newsletter` i `src/Shared` oraz ich warstwy, szyny `command.bus` i `query.bus`, komendy CLI.
+- `openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md` — encja `User`, rejestracja z aktywacją mailową, `/login`, `/logout`, role i uprawnienia do gier.
+- `openspec/specs/dokumenty-prawne/spec.md` — dokumenty prawne z bazy, popup, stopka i odnośnik przy rejestracji.
+- `openspec/specs/blog/spec.md` — artykuły w plikach `content/blog/*.md`, `/blog` i dyskretny odnośnik w stopce.
+- `openspec/specs/ustawienia-analityki-i-integracje/spec.md` — ustawienia analityki, GTM, Meta Pixel, zgody cookies, integracji i link Patronite w panelu admina.
 - `openspec/specs/slownik-i-typy-gier/spec.md` — `DictionaryEntry`, `Game.types`, polskie etykiety typów.
+- `openspec/specs/oceny-komentarze-i-zgloszenia/spec.md` — oceny, komentarze i zgłoszenia gier.
+- `openspec/specs/strony-bledow/spec.md` — strona błędu 500.
 - `openspec/specs/newsletter/spec.md` — zapis z potwierdzeniem mailowym, wypis, Symfony Mailer i Mailpit.
 - `openspec/specs/panel-admina-i-formularze-react/spec.md` — `/panel`, `/admin`, komponenty React bez JSX, API JSON, upload okładek.
 - `openspec/specs/srodowisko-docker-i-instalator/spec.md` — Docker Compose, Makefile, `install.sh`, brak deployu i Node.js, sama specyfikacja OpenSpec po polsku.
 
 ### Architektura
 
-- Kod dzieli się na moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth` (użytkownicy, logowanie), `src/Newsletter` i `src/Shared` (szyny CQRS). `Game` może zależeć od `Dictionary` i `Auth`, ale nie odwrotnie.
+- Kod dzieli się na moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth` (użytkownicy, rejestracja, logowanie), `src/Legal` (dokumenty prawne), `src/Blog` (artykuły z plików), `src/Settings` (analityka i integracje), `src/Newsletter` i `src/Shared` (szyny CQRS oraz wspólne porty). `Game` może zależeć od `Dictionary` i `Auth`; pozostałe moduły biznesowe nie zależą od siebie, a `Shared` nie zależy od modułów biznesowych.
 - W `Application` każda komenda i każde zapytanie ma własny katalog z handlerem i DTO. Klasy wspólne dla kilku leżą w `Application/Common`.
 - W każdym module zależności są skierowane do wewnątrz: `Domain` ← `Application` ← `Infrastructure` i `Presentation`.
 - Identyfikatory encji to zawsze UUID (v7, nadawany w konstruktorze), nigdy `int`. Porównuj je przez `equals()`.

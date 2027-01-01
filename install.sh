@@ -1439,7 +1439,16 @@ MESSENGER_TRANSPORT_DSN=doctrine://default?auto_setup=0
 
 ###> symfony/mailer ###
 MAILER_DSN=null://null
+SUPPORT_EMAIL=support@poziomjeden.pl
 ###< symfony/mailer ###
+
+###> object storage (screenshots and videos) ###
+# The local SeaweedFS of compose.yaml. The keys match docker/s3/s3.json.
+S3_ENDPOINT=http://localhost:8333
+S3_ACCESS_KEY=local_dev_key
+S3_SECRET_KEY=local_dev_secret
+S3_BUCKET=game-media
+###< object storage ###
 
 # Porty i UID lokalnego Docker Compose (czytane przez docker compose)
 HTTP_PORT=8080
@@ -1754,16 +1763,21 @@ Projekt prowadzi specyfikację zachowania w **OpenSpec** (schemat `spec-driven`)
 - `openspec/specs/szczegoly-gry/spec.md` — `/gry/{slug}`, metadane, opis, link sklepu, podobne gry, błąd 404.
 - `openspec/specs/turbo-stimulus-i-assety/spec.md` — cały interfejs w React, debounce i fokus wyszukiwarki, Importmap/AssetMapper bez Node.js, stylówka Poziom Jeden.
 - `openspec/specs/model-i-dane-gier/spec.md` — encja `Game` (`types`, `owner`) i tabela `games`, walidacje, migracje, baza testowa `_test`, 12 gier z fixtures, okładki SVG, testy WebTestCase.
-- `openspec/specs/architektura-cqrs/spec.md` — moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth`, `src/Shared` i ich warstwy, szyny `command.bus` i `query.bus`, komendy CLI.
-- `openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md` — encja `User`, `/login`, `/logout`, role i uprawnienia do gier.
+- `openspec/specs/architektura-cqrs/spec.md` — moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth`, `src/Legal`, `src/Blog`, `src/Settings`, `src/Newsletter` i `src/Shared` oraz ich warstwy, szyny `command.bus` i `query.bus`, komendy CLI.
+- `openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md` — encja `User`, rejestracja z aktywacją mailową, `/login`, `/logout`, role i uprawnienia do gier.
+- `openspec/specs/dokumenty-prawne/spec.md` — dokumenty prawne z bazy, popup, stopka i odnośnik przy rejestracji.
+- `openspec/specs/blog/spec.md` — artykuły w plikach `content/blog/*.md`, `/blog` i dyskretny odnośnik w stopce.
+- `openspec/specs/ustawienia-analityki-i-integracje/spec.md` — ustawienia analityki, GTM, Meta Pixel, zgody cookies, integracji i link Patronite w panelu admina.
 - `openspec/specs/slownik-i-typy-gier/spec.md` — `DictionaryEntry`, `Game.types`, polskie etykiety typów.
+- `openspec/specs/oceny-komentarze-i-zgloszenia/spec.md` — oceny, komentarze i zgłoszenia gier.
+- `openspec/specs/strony-bledow/spec.md` — strona błędu 500.
 - `openspec/specs/newsletter/spec.md` — zapis z potwierdzeniem mailowym, wypis, Symfony Mailer i Mailpit.
 - `openspec/specs/panel-admina-i-formularze-react/spec.md` — `/panel`, `/admin`, komponenty React bez JSX, API JSON, upload okładek.
 - `openspec/specs/srodowisko-docker-i-instalator/spec.md` — Docker Compose, Makefile, `install.sh`, brak deployu i Node.js, sama specyfikacja OpenSpec po polsku.
 
 ### Architektura
 
-- Kod dzieli się na moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth` (użytkownicy, logowanie), `src/Newsletter` i `src/Shared` (szyny CQRS). `Game` może zależeć od `Dictionary` i `Auth`, ale nie odwrotnie.
+- Kod dzieli się na moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth` (użytkownicy, rejestracja, logowanie), `src/Legal` (dokumenty prawne), `src/Blog` (artykuły z plików), `src/Settings` (analityka i integracje), `src/Newsletter` i `src/Shared` (szyny CQRS oraz wspólne porty). `Game` może zależeć od `Dictionary` i `Auth`; pozostałe moduły biznesowe nie zależą od siebie, a `Shared` nie zależy od modułów biznesowych.
 - W `Application` każda komenda i każde zapytanie ma własny katalog z handlerem i DTO. Klasy wspólne dla kilku leżą w `Application/Common`.
 - W każdym module zależności są skierowane do wewnątrz: `Domain` ← `Application` ← `Infrastructure` i `Presentation`.
 - Identyfikatory encji to zawsze UUID (v7, nadawany w konstruktorze), nigdy `int`. Porównuj je przez `equals()`.
@@ -1908,6 +1922,7 @@ Szkielet aplikacji webowej w **Symfony 8.2**, **PHP 8.4** i **Symfony UX** (Reac
 - **Stylówka Poziom Jeden**: czysty CSS i lokalne fonty w `assets/`
 - **Symfony Messenger**: szyny CQRS `command.bus` i `query.bus`
 - **Newsletter**: zapis z potwierdzeniem mailowym i wypis (Symfony Mailer, lokalnie Mailpit pod http://localhost:8026)
+- **Konta i dokumenty**: rejestracja z aktywacją mailową, dokumenty prawne w bazie otwierane w popupie, baner zgód cookies z ikonką ustawień, screeny i wideo gier (SeaweedFS, API S3), oceny, komentarze i zgłoszenia gier, blog z plików Markdown, ustawienia analityki i link Patronite
 - **PostgreSQL 16** w kontenerze Docker (lokalnie dostępny na `127.0.0.1:5433`)
 - **PHPUnit** i **Docker Compose + Makefile**
 
@@ -1919,7 +1934,7 @@ Wymagania na komputerze hosta: Docker z wtyczką Compose v2, `make`, `python3` o
 ./install.sh
 ```
 
-Instalator buduje obraz PHP 8.4-FPM, instaluje Symfony 8.2 przez Composera, instaluje zależności z `composer.lock`, wykonuje migracje, ładuje fixtures (3 konta, 7 typów, 12 gier), uruchamia testy i sprawdza odpowiedź HTTP przez Nginx.
+Instalator buduje obraz PHP 8.4-FPM, instaluje Symfony 8.2 przez Composera, instaluje zależności z `composer.lock`, wykonuje migracje, ładuje fixtures (3 konta, 7 typów, 12 gier, 3 dokumenty prawne), uruchamia testy i sprawdza odpowiedź HTTP przez Nginx.
 Automatycznie dobiera wolne porty: HTTP zaczynając od `8080` oraz PostgreSQL zaczynając od `5433`. Wybrane porty zapisuje w pliku `.env` (`HTTP_PORT`, `DB_PORT`).
 
 Po instalacji katalog jest dostępny pod adresem: **http://localhost:8080/gry**
@@ -1981,9 +1996,13 @@ Konta służą tylko do pracy lokalnej i testów.
 | Trasa | Opis |
 | --- | --- |
 | `/gry`, `/gry/{slug}` | Katalog i szczegóły gry |
-| `/login` | Logowanie (wylogowanie: formularz w nagłówku) |
+| `/login`, `/rejestracja` | Logowanie i rejestracja konta (wylogowanie: formularz w nagłówku) |
+| `/rejestracja/aktywacja/{token}` | Potwierdzenie aktywacji konta z odnośnika w mailu |
+| `/dokumenty/{slug}` | Bezpośrednia strona dokumentu prawnego; z interfejsu dokumenty otwierają się też w popupie |
+| `/blog`, `/blog/{slug}` | Lista wpisów i pojedynczy artykuł z `content/blog/*.md` |
 | `/panel` | Gry zalogowanego twórcy: dodawanie, edycja, usuwanie |
-| `/admin` | Wszystkie gry i słownik typów (`ROLE_ADMIN`) |
+| `/admin` | Wszystkie gry, słownik typów i ustawienia analityki (`ROLE_ADMIN`) |
+| `/admin/ustawienia` | Zapis ustawień analityki, integracji i linku Patronite (`ROLE_ADMIN`) |
 | `/panel/api/gry` | JSON dla komponentów React |
 | `/newsletter`, `/newsletter/wypisz` | JSON: zapis i prośba o wypis (limit 5 prób na 15 minut) |
 | `/newsletter/potwierdz/{token}`, `/newsletter/wypisz/{token}` | Strony z odnośników w mailach |
@@ -1996,11 +2015,14 @@ Komendy konsoli (`make console c="..."`): `app:games:list`, `app:games:create`, 
 | --- | --- |
 | `src/Catalog/Game` | Gry: encja, komendy, zapytania, repozytorium, okładki, kontrolery, komendy CLI |
 | `src/Catalog/Dictionary` | Słownik typów: encja, komendy, walidator, etykiety, kontroler, komenda CLI |
-| `src/Auth` | Użytkownicy i logowanie: encja `User`, repozytorium, `/login`, konta z fixtures |
+| `src/Auth` | Użytkownicy, rejestracja, aktywacja i logowanie: encja `User`, repozytorium, `/login`, `/rejestracja` |
+| `src/Legal` | Dokumenty prawne w bazie, strony `/dokumenty/{slug}` i dane do popupów |
+| `src/Blog` | Artykuły z plików `content/blog/*.md` i strony `/blog` |
+| `src/Settings` | Ustawienia analityki i integracji, bezpieczne skrypty po zgodzie cookies i link Patronite |
 | `src/Newsletter` | Zapisy na newsletter: encja `Subscriber`, komendy, maile |
-| `src/Shared` | Szyny `command.bus` i `query.bus` |
+| `src/Shared` | Szyny `command.bus` i `query.bus` oraz wspólne porty |
 
-W `Game`, `Dictionary`, `Auth` i `Newsletter` kod dzieli się na warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. W `Application` każda komenda i każde zapytanie ma własny katalog z handlerem. `Game` może zależeć od `Dictionary` i `Auth`, ale nie odwrotnie.
+W każdym module kod dzieli się na potrzebne mu warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. W `Application` każda komenda i każde zapytanie ma własny katalog z handlerem. `Game` może zależeć od `Dictionary` i `Auth`, a pozostałe moduły biznesowe korzystają z portów w `Shared` zamiast zależeć od siebie nawzajem.
 
 Zależności są skierowane do wewnątrz. Pilnuje tego `tests/Architecture/LayerDependenciesTest.php`.
 
@@ -2015,6 +2037,7 @@ Gra ma listę typów (`Game.types`) z wartościami ze słownika i jednego właś
 1. Każda strona to szablon `templates/app.html.twig`, który montuje jeden komponent React z `assets/react/controllers/` i przekazuje mu dane oraz gotowe adresy.
 2. Filtry katalogu to formularz GET, a chipy i paginacja to zwykłe odnośniki, więc adres w przeglądarce opisuje widok.
 3. Nie ma renderowania po stronie serwera: bez JavaScriptu strona pokazuje tylko komunikat z `<noscript>`.
+4. Dokumenty prawne otwierają się w popupie z poziomu stopki, rejestracji i banera cookies. Baner zgód zapisuje wybór w `localStorage`, a skrypty GA4, GTM, Hotjar, Clarity i Meta Pixel ładują się dopiero po zgodzie na odpowiednią kategorię. Ustawienia cookies można ponownie otworzyć z stopki.
 
 ## OpenSpec — specyfikacja całości systemu (po polsku)
 
@@ -2023,13 +2046,16 @@ W katalogu `openspec/` znajduje się pełna specyfikacja zachowania tego szkiele
 | Plik specyfikacji | Zakres |
 | --- | --- |
 | `openspec/specs/newsletter/spec.md` | Zapis, potwierdzenie, wypis, ochrona przed nadużyciami |
+| `openspec/specs/dokumenty-prawne/spec.md` | Dokumenty prawne z bazy, popup, stopka i odnośnik przy rejestracji |
+| `openspec/specs/blog/spec.md` | Artykuły z plików Markdown i dyskretny odnośnik w stopce |
+| `openspec/specs/ustawienia-analityki-i-integracje/spec.md` | Ustawienia analityki, GTM, Meta Pixel, zgody cookies, integracje i Patronite |
 | `openspec/specs/katalog-gier/spec.md` | Widok `/gry`, przekierowanie `/`, karty gier, nawigacja, odmiana liczby wyników, stan pusty |
 | `openspec/specs/filtrowanie-i-sortowanie/spec.md` | Wyszukiwanie `q`, filtr `type`, whitelist `sort` (4 opcje), paginacja po 9, chipy, czyszczenie |
 | `openspec/specs/szczegoly-gry/spec.md` | Widok `/gry/{slug}`, metadane, tagi, link do sklepu, podobne gry, błąd 404 |
 | `openspec/specs/turbo-stimulus-i-assety/spec.md` | Komponenty React, debounce i fokus wyszukiwarki, Importmap, stylówka Poziom Jeden |
 | `openspec/specs/model-i-dane-gier/spec.md` | Encja `Game`, walidacje, migracje, baza `_test`, 12 gier z fixtures, okładki SVG, testy |
-| `openspec/specs/architektura-cqrs/spec.md` | Warstwy, szyny CQRS, komendy CLI |
-| `openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md` | Konta, logowanie, role i uprawnienia |
+| `openspec/specs/architektura-cqrs/spec.md` | Moduły, warstwy, szyny CQRS, komendy CLI |
+| `openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md` | Konta, rejestracja, aktywacja, logowanie, role i uprawnienia |
 | `openspec/specs/slownik-i-typy-gier/spec.md` | Słownik i typy gier |
 | `openspec/specs/panel-admina-i-formularze-react/spec.md` | Panele, React, API JSON, upload |
 | `openspec/specs/srodowisko-docker-i-instalator/spec.md` | Docker Compose, Makefile, `install.sh`, uprawnienia UID/GID, zakaz deployu i Node.js |
@@ -3723,12 +3749,113 @@ cat > 'assets/images/covers/undertale.svg' <<'__KONIEC_PLIKU__'
   <rect x="32" y="515" width="54" height="4" rx="2" fill="#ff4d6d" stroke="none"/>
 </svg>
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/TagPicker.js')"
+cat > 'assets/react/TagPicker.js' <<'__KONIEC_PLIKU__'
+import React, { useState } from 'react';
+
+const h = React.createElement;
+const LIMIT = 8;
+
+export default function TagPicker({ tags, knownTags, onChange, inputProps }) {
+    const [query, setQuery] = useState('');
+    const [open, setOpen] = useState(false);
+    const normalize = (tag) => tag.trim().toLocaleLowerCase('pl');
+    const chosen = tags.map(normalize);
+    const suggestions = knownTags
+        .filter((tag) => !chosen.includes(normalize(tag)) && normalize(tag).includes(normalize(query)))
+        .slice(0, LIMIT);
+    const isNew = '' !== normalize(query) && ![...tags, ...knownTags].map(normalize).includes(normalize(query));
+
+    const add = (text) => {
+        const tag = knownTags.find((known) => normalize(known) === normalize(text)) ?? text.trim();
+        if (tag && !chosen.includes(normalize(tag))) {
+            onChange([...tags, tag]);
+        }
+        setQuery('');
+    };
+
+    const onKeyDown = (event) => {
+        if ('Enter' === event.key || ',' === event.key) {
+            event.preventDefault();
+            add(query);
+        } else if ('Escape' === event.key) {
+            setOpen(false);
+        }
+    };
+
+    // Typed text is not lost when the user goes straight to the save button.
+    const onBlur = (event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+            add(query);
+            setOpen(false);
+        }
+    };
+
+    return h('div', { className: 'tag-picker', onBlur },
+        tags.length > 0 && h('ul', { className: 'tag-chosen' }, tags.map((tag) => h('li', { key: tag },
+            h('button', {
+                type: 'button',
+                className: 'tag',
+                'aria-label': `Usuń tag ${tag}`,
+                onClick: () => onChange(tags.filter((other) => other !== tag)),
+            }, `${tag} ×`),
+        ))),
+        h('input', {
+            ...inputProps,
+            type: 'search',
+            autoComplete: 'off',
+            placeholder: 'Szukaj tagu lub wpisz nowy',
+            maxLength: 60,
+            value: query,
+            onFocus: () => setOpen(true),
+            onChange: (event) => {
+                setQuery(event.target.value);
+                setOpen(true);
+            },
+            onKeyDown,
+        }),
+        open && (suggestions.length > 0 || isNew) && h('div', { className: 'tag-suggestions', role: 'group', 'aria-label': 'Podpowiedzi tagów' },
+            suggestions.map((tag) => h('button', { key: tag, type: 'button', className: 'tag', onClick: () => add(tag) }, tag)),
+            isNew && h('button', { type: 'button', className: 'tag tag-new', onClick: () => add(query) }, `+ Dodaj „${query.trim()}”`),
+        ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/ActivationPage.js')"
+cat > 'assets/react/controllers/ActivationPage.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+import Layout from './Layout.js';
+
+const h = React.createElement;
+
+export default function ActivationPage(props) {
+    const { heading, message, buttonLabel, actionUrl, csrfToken, loginUrl } = props;
+
+    return h(Layout, props,
+        h('section', { className: 'error-404 arcade-panel' },
+            h('h1', { className: 'pixel-font' }, heading),
+            h('p', null, message),
+            actionUrl
+                ? h('form', { method: 'post', action: actionUrl },
+                    h('input', { type: 'hidden', name: '_csrf_token', 'data-controller': 'csrf-protection', defaultValue: csrfToken }),
+                    h('button', { type: 'submit', className: 'btn-arcade btn-green' }, buttonLabel),
+                )
+                : h('div', { className: 'activation-actions' },
+                    loginUrl && h('a', { href: loginUrl, className: 'btn-arcade btn-green' }, 'Przejdź do logowania'),
+                    h('a', { href: props.catalogUrl, className: 'btn-arcade btn-blue' }, 'Przejdź do katalogu gier'),
+                ),
+        ),
+    );
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'assets/react/controllers/Admin.js')"
 cat > 'assets/react/controllers/Admin.js' <<'__KONIEC_PLIKU__'
 import React from 'react';
 import Layout from './Layout.js';
 import GamesManager from './GamesManager.js';
 import DictionaryManager from './DictionaryManager.js';
+import ReportsManager from './ReportsManager.js';
+import SettingsForm from './SettingsForm.js';
 
 const h = React.createElement;
 
@@ -3741,7 +3868,7 @@ export default function Admin(props) {
         h('section', { className: 'page-banner' },
             h('span', { className: 'page-banner-label pixel-font' }, 'Administracja'),
             h('h1', { className: 'pixel-font' }, 'Panel administratora'),
-            h('p', { className: 'banner-desc' }, 'Wszystkie gry katalogu oraz słownik typów gier.'),
+            h('p', { className: 'banner-desc' }, 'Wszystkie gry katalogu, słownik typów oraz ustawienia analityki i integracji.'),
         ),
         flashes.length > 0 && h('div', { className: 'flash-list' }, flashes),
         h('section', { className: 'arcade-panel' },
@@ -3756,6 +3883,78 @@ export default function Admin(props) {
                 h('h2', null, 'Słownik typów'),
             ),
             h(DictionaryManager, props),
+        ),
+        h('section', { className: 'arcade-panel' },
+            h('div', { className: 'panel-head' },
+                h('h2', null, 'Zgłoszenia gier'),
+            ),
+            h(ReportsManager, props),
+        ),
+        h('section', { className: 'arcade-panel' },
+            h('div', { className: 'panel-head' },
+                h('h2', null, 'Analityka i integracje'),
+                h('p', { className: 'banner-desc', style: { margin: 0 } }, 'Google Analytics, Tag Manager, Meta Pixel, narzędzia analityki zachowań i link do Patronite.'),
+            ),
+            h(SettingsForm, props),
+        ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/Blog.js')"
+cat > 'assets/react/controllers/Blog.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+import Layout from './Layout.js';
+
+const h = React.createElement;
+
+export default function Blog(props) {
+    const { articles } = props;
+
+    return h(Layout, props,
+        h('section', { className: 'page-banner' },
+            h('span', { className: 'page-banner-label pixel-font' }, 'Blog'),
+            h('h1', { className: 'pixel-font' }, 'Wpisy z Poziomu Jeden'),
+            h('p', { className: 'banner-desc' }, 'Kulisy produkcji gier, przemyślenia o gamedevie i wieści od twórców.'),
+        ),
+        articles.length > 0
+            ? h('div', { className: 'blog-list' }, articles.map((article) => h('article', { className: 'arcade-panel blog-card', key: article.slug },
+                h('div', { className: 'entry-meta' },
+                    h('span', { className: 'entry-meta-item' }, article.publishedAtDisplay),
+                ),
+                h('h2', null, h('a', { href: article.url }, article.title)),
+                article.excerpt && h('p', null, article.excerpt),
+                h('a', { href: article.url, className: 'btn-arcade btn-blue btn-small' }, 'Czytaj dalej'),
+            )))
+            : h('section', { className: 'error-404 arcade-panel' },
+                h('p', null, 'Na blogu nie ma jeszcze żadnych wpisów.'),
+                h('a', { href: props.catalogUrl, className: 'btn-arcade btn-blue' }, 'Przejdź do katalogu gier'),
+            ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/BlogPost.js')"
+cat > 'assets/react/controllers/BlogPost.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+import Layout from './Layout.js';
+
+const h = React.createElement;
+
+export default function BlogPost(props) {
+    const { article } = props;
+
+    return h(Layout, props,
+        h('article', { className: 'article-card' },
+            h('div', { className: 'article-content' },
+                h('div', { className: 'entry-meta' },
+                    h('span', { className: 'entry-meta-item' }, article.publishedAtDisplay),
+                ),
+                h('h1', null, article.title),
+                article.paragraphs.map((paragraph, index) => h('p', { key: index }, paragraph)),
+                h('div', { className: 'game-details-actions' },
+                    h('a', { href: props.blogUrl, className: 'btn-arcade btn-blue btn-small' }, '← Wszystkie wpisy'),
+                    h('a', { href: props.catalogUrl, className: 'btn-arcade btn-dark btn-small' }, 'Katalog gier'),
+                ),
+            ),
         ),
     );
 }
@@ -3967,6 +4166,244 @@ export default function Catalog(props) {
     );
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/CookieConsent.js')"
+cat > 'assets/react/controllers/CookieConsent.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+import LegalDocumentLink from './LegalDocumentLink.js';
+
+const h = React.createElement;
+const STORAGE_KEY = 'poziomjeden.cookieConsent';
+
+function readConsent() {
+    try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+            return null;
+        }
+        const parsed = JSON.parse(raw);
+        if (typeof parsed !== 'object' || parsed === null || typeof parsed.analytics !== 'boolean' || typeof parsed.marketing !== 'boolean') {
+            return null;
+        }
+
+        return { analytics: parsed.analytics, marketing: parsed.marketing };
+    } catch {
+        return null;
+    }
+}
+
+function saveConsent(consent) {
+    try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(consent));
+    } catch {
+        // The choice still applies for the current page when storage is unavailable.
+    }
+}
+
+function appendExternalScript(id, src) {
+    if (document.getElementById(id)) {
+        return;
+    }
+    const script = document.createElement('script');
+    script.id = id;
+    script.async = true;
+    script.src = src;
+    document.head.appendChild(script);
+}
+
+function appendInlineScript(id, code) {
+    if (document.getElementById(id)) {
+        return;
+    }
+    const script = document.createElement('script');
+    script.id = id;
+    script.text = code;
+    document.head.appendChild(script);
+}
+
+function loadAnalyticsScripts(config) {
+    if (!config) {
+        return;
+    }
+
+    if (config.ga4Id) {
+        const id = encodeURIComponent(config.ga4Id);
+        appendExternalScript('consent-ga4-loader', `https://www.googletagmanager.com/gtag/js?id=${id}`);
+        appendInlineScript('consent-ga4-init', `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', '${config.ga4Id}');`);
+    }
+
+    if (config.gtmId) {
+        appendInlineScript('consent-gtm', `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${config.gtmId}');`);
+    }
+
+    if (config.hotjarId) {
+        appendInlineScript('consent-hotjar', `(function(h,o,t,j,a,r){h.hj=h.hj||function(){(h.hj.q=h.hj.q||[]).push(arguments)};h._hjSettings={hjid:${config.hotjarId},hjsv:6};a=o.getElementsByTagName('head')[0];r=o.createElement('script');r.async=1;r.src=t+h._hjSettings.hjid+j+h._hjSettings.hjsv;a.appendChild(r);})(window,document,'https://static.hotjar.com/c/hotjar-','.js?sv=');`);
+    }
+
+    if (config.clarityId) {
+        appendInlineScript('consent-clarity', `(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y)})(window,document,"clarity","script","${config.clarityId}");`);
+    }
+}
+
+function loadMarketingScripts(config) {
+    if (!config?.metaPixelId) {
+        return;
+    }
+
+    appendInlineScript('consent-meta-pixel', `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init', '${config.metaPixelId}');fbq('track', 'PageView');`);
+}
+
+function CookieIcon() {
+    return h('svg', { width: 30, height: 30, viewBox: '0 0 32 32', 'aria-hidden': 'true', focusable: 'false' },
+        h('path', {
+            d: 'M16 2a14 14 0 1 0 14 14 5 5 0 0 1-5-5 5 5 0 0 1-5-5 4 4 0 0 1-4-4Z',
+            fill: '#e0a458',
+            stroke: '#000',
+            strokeWidth: 2.5,
+            strokeLinejoin: 'round',
+        }),
+        [[11, 11], [10, 20], [18, 17], [20, 24]].map(([x, y]) => h('circle', { key: `${x}-${y}`, cx: x, cy: y, r: 2.2, fill: '#5a3418' })),
+    );
+}
+
+function ToggleRow({ id, label, description, checked, disabled, onChange }) {
+    return h('div', { className: 'cookie-toggle' },
+        h('label', { htmlFor: id, className: 'cookie-toggle-label' },
+            h('span', { className: 'cookie-toggle-text' },
+                h('strong', null, label),
+                h('span', { className: 'cookie-toggle-hint' }, description),
+            ),
+            h('input', {
+                id,
+                type: 'checkbox',
+                role: 'switch',
+                className: 'cookie-switch',
+                checked,
+                disabled,
+                onChange,
+            }),
+        ),
+    );
+}
+
+export default function CookieConsent({ analytics, documents, settingsRequest }) {
+    const [initial] = React.useState(() => readConsent());
+    const [saved, setSaved] = React.useState(initial);
+    const [visible, setVisible] = React.useState(initial === null);
+    const [draft, setDraft] = React.useState(initial ?? { analytics: false, marketing: false });
+
+    React.useEffect(() => {
+        if (!saved) {
+            return;
+        }
+        if (saved.analytics) {
+            loadAnalyticsScripts(analytics);
+        }
+        if (saved.marketing) {
+            loadMarketingScripts(analytics);
+        }
+    }, [saved, analytics]);
+
+    React.useEffect(() => {
+        if (settingsRequest > 0) {
+            setDraft(saved ?? { analytics: false, marketing: false });
+            setVisible(true);
+        }
+    }, [settingsRequest]);
+
+    const apply = (next) => {
+        const previous = saved;
+        saveConsent(next);
+        setSaved(next);
+        setDraft(next);
+        setVisible(false);
+
+        if (previous && ((previous.analytics && !next.analytics) || (previous.marketing && !next.marketing))) {
+            window.location.reload();
+        }
+    };
+
+    if (!visible) {
+        return h('button', {
+            type: 'button',
+            className: 'cookie-fab',
+            'aria-label': 'Ustawienia cookies',
+            title: 'Ustawienia cookies',
+            onClick: () => {
+                setDraft(saved ?? { analytics: false, marketing: false });
+                setVisible(true);
+            },
+        }, h(CookieIcon));
+    }
+
+    const cookiesDocument = (documents ?? []).find((doc) => doc.slug === 'polityka-cookies');
+    const privacyDocument = (documents ?? []).find((doc) => doc.slug === 'polityka-prywatnosci');
+
+    return h('aside', { className: 'cookie-banner', role: 'region', 'aria-label': 'Zgody na pliki cookies' },
+        h('div', { className: 'cookie-banner-head' },
+            h('h2', { className: 'pixel-font' }, 'Pliki cookies'),
+            saved && h('button', {
+                type: 'button',
+                className: 'modal-close',
+                'aria-label': 'Zamknij baner zgód',
+                onClick: () => setVisible(false),
+            }, '×'),
+        ),
+        h('p', { className: 'cookie-banner-text' },
+            'Używamy plików cookies i skryptów analitycznych oraz marketingowych. Możesz wybrać, na co się zgadzasz. Kategoria „Niezbędne” jest zawsze włączona.',
+        ),
+        (cookiesDocument || privacyDocument) && h('p', { className: 'cookie-banner-links' },
+            cookiesDocument && h(LegalDocumentLink, { document: cookiesDocument }, 'Polityka cookies'),
+            cookiesDocument && privacyDocument && ' • ',
+            privacyDocument && h(LegalDocumentLink, { document: privacyDocument }, 'Polityka prywatności'),
+        ),
+        h('div', { className: 'cookie-toggles' },
+            h(ToggleRow, {
+                id: 'cookie-necessary',
+                label: 'Niezbędne',
+                description: 'Logowanie, formularze i ochrona CSRF. Zawsze włączone.',
+                checked: true,
+                disabled: true,
+            }),
+            h(ToggleRow, {
+                id: 'cookie-analytics',
+                label: 'Analityczne',
+                description: 'Google Analytics 4, Google Tag Manager, Hotjar i Microsoft Clarity.',
+                checked: draft.analytics,
+                disabled: false,
+                onChange: () => setDraft({ ...draft, analytics: !draft.analytics }),
+            }),
+            h(ToggleRow, {
+                id: 'cookie-marketing',
+                label: 'Marketingowe',
+                description: 'Meta (Facebook) Pixel.',
+                checked: draft.marketing,
+                disabled: false,
+                onChange: () => setDraft({ ...draft, marketing: !draft.marketing }),
+            }),
+        ),
+        h('div', { className: 'cookie-banner-actions' },
+            h('button', {
+                type: 'button',
+                className: 'btn-arcade btn-green btn-small',
+                onClick: () => apply({ analytics: true, marketing: true }),
+            }, 'Akceptuj wszystkie'),
+            h('button', {
+                type: 'button',
+                className: 'btn-arcade btn-red btn-small',
+                onClick: () => apply({ analytics: false, marketing: false }),
+            }, 'Odrzuć wszystkie'),
+            h('button', {
+                type: 'button',
+                className: 'btn-arcade btn-blue btn-small',
+                onClick: () => apply(draft),
+            }, 'Zapisz wybór'),
+        ),
+    );
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'assets/react/controllers/DictionaryManager.js')"
 cat > 'assets/react/controllers/DictionaryManager.js' <<'__KONIEC_PLIKU__'
 import React from 'react';
@@ -3988,6 +4425,8 @@ export default function DictionaryManager({ entries, dictionaryAddUrl, dictionar
             h('input', { type: 'hidden', name: '_csrf_token', value: dictionaryCsrfToken }),
             h('label', { htmlFor: 'dictionary-value' }, 'Nowy typ (wartość)'),
             h('input', { id: 'dictionary-value', type: 'text', name: 'value', required: true }),
+            h('label', { htmlFor: 'dictionary-label' }, 'Nazwa po polsku (opcjonalnie)'),
+            h('input', { id: 'dictionary-label', type: 'text', name: 'label', maxLength: 60 }),
             h('button', { type: 'submit', className: 'btn-arcade btn-green btn-small' }, 'Dodaj typ'),
         ),
     );
@@ -4011,15 +4450,128 @@ export default function Error404(props) {
     );
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/GameComments.js')"
+cat > 'assets/react/controllers/GameComments.js' <<'__KONIEC_PLIKU__'
+import React, { useState } from 'react';
+import csrfFormData from '../csrfFormData.js';
+
+const h = React.createElement;
+
+export default function GameComments({ comments }) {
+    const [content, setContent] = useState('');
+    const [message, setMessage] = useState(null);
+    const [error, setError] = useState(null);
+    const [sending, setSending] = useState(false);
+    const items = comments.items ?? [];
+
+    const add = async (event) => {
+        event.preventDefault();
+        setSending(true);
+        setMessage(null);
+        setError(null);
+        try {
+            const data = csrfFormData(comments.csrfToken);
+            data.append('content', content);
+            const response = await fetch(comments.addUrl, {
+                method: 'POST',
+                body: data,
+                headers: { Accept: 'application/json' },
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                setError(result.message ?? 'Nie udało się dodać komentarza.');
+                setSending(false);
+                return;
+            }
+            window.location.reload();
+        } catch {
+            setError('Nie udało się połączyć z serwerem.');
+            setSending(false);
+        }
+    };
+
+    const remove = async (item) => {
+        setSending(true);
+        setMessage(null);
+        setError(null);
+        try {
+            const data = csrfFormData(comments.csrfToken);
+            const response = await fetch(item.deleteUrl, {
+                method: 'POST',
+                body: data,
+                headers: { Accept: 'application/json' },
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                setError(result.message ?? 'Nie udało się usunąć komentarza.');
+                setSending(false);
+                return;
+            }
+            window.location.reload();
+        } catch {
+            setError('Nie udało się połączyć z serwerem.');
+            setSending(false);
+        }
+    };
+
+    return h('section', { className: 'arcade-panel game-comments', 'aria-labelledby': 'game-comments-title' },
+        h('div', { className: 'panel-head' },
+            h('h2', { id: 'game-comments-title' }, 'Komentarze'),
+            h('span', { className: 'comment-count' }, `${items.length}`),
+        ),
+        items.length > 0
+            ? h('ul', { className: 'comment-list' }, items.map((item) => h('li', { className: 'comment-item', key: item.id },
+                h('div', { className: 'comment-meta' },
+                    h('strong', null, item.authorEmail),
+                    h('time', { dateTime: item.createdAt }, item.createdAtDisplay),
+                ),
+                h('p', { className: 'comment-content' }, item.content),
+                item.canDelete && h('button', {
+                    type: 'button',
+                    className: 'btn-arcade btn-red btn-small',
+                    disabled: sending,
+                    onClick: () => remove(item),
+                }, 'Usuń komentarz'),
+            )))
+            : h('p', { className: 'form-note' }, 'Brak komentarzy. Dodaj pierwszy.'),
+        comments.canComment
+            ? h('form', { className: 'game-form comment-form', onSubmit: add },
+                message && h('p', { className: 'flash flash-success', role: 'status' }, message),
+                error && h('p', { className: 'flash flash-error', role: 'alert' }, error),
+                h('div', { className: 'field' },
+                    h('label', { htmlFor: 'comment-content' }, 'Twój komentarz'),
+                    h('textarea', {
+                        id: 'comment-content',
+                        name: 'content',
+                        rows: 4,
+                        maxLength: 1000,
+                        required: true,
+                        value: content,
+                        onChange: (event) => setContent(event.target.value),
+                    }),
+                ),
+                h('button', { type: 'submit', className: 'btn-arcade btn-green btn-small', disabled: sending }, sending ? 'Dodawanie…' : 'Dodaj komentarz'),
+            )
+            : h('p', { className: 'form-note' },
+                'Zaloguj się, aby dodać komentarz. ',
+                comments.loginUrl && h('a', { href: comments.loginUrl }, 'Zaloguj się'),
+            ),
+    );
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'assets/react/controllers/GameDetails.js')"
 cat > 'assets/react/controllers/GameDetails.js' <<'__KONIEC_PLIKU__'
-import React from 'react';
+import React, { useState } from 'react';
 import Layout from './Layout.js';
+import GameRating from './GameRating.js';
+import GameComments from './GameComments.js';
+import GameReport from './GameReport.js';
 
 const h = React.createElement;
 
 export default function GameDetails(props) {
     const { game, breadcrumbs, relatedHeading, related } = props;
+    const [reportOpen, setReportOpen] = useState(false);
 
     return h(Layout, props,
         h('nav', { className: 'breadcrumbs', 'aria-label': 'Ścieżka nawigacji' },
@@ -4057,9 +4609,26 @@ export default function GameDetails(props) {
                         target: '_blank',
                         rel: 'noopener noreferrer nofollow',
                     }, 'Otwórz stronę gry ↗'),
+                    props.report && h('button', {
+                        type: 'button',
+                        className: 'btn-arcade btn-red btn-small',
+                        'aria-haspopup': 'dialog',
+                        onClick: () => setReportOpen(true),
+                    }, 'Zgłoś problem z grą'),
                 ),
             ),
         ),
+        props.media?.length > 0 && h('section', { className: 'arcade-panel game-media', 'aria-labelledby': 'game-media-title' },
+            h('h2', { id: 'game-media-title' }, 'Screeny i wideo'),
+            h('div', { className: 'media-grid' }, props.media.map((item, index) => item.type === 'video'
+                ? h('video', { key: item.url, src: item.url, controls: true, preload: 'metadata' })
+                : h('a', { key: item.url, href: item.url, target: '_blank', rel: 'noopener' },
+                    h('img', { src: item.url, alt: `${game.title}: screen ${index + 1}`, loading: 'lazy' }),
+                ))),
+        ),
+        props.rating && h(GameRating, { rating: props.rating }),
+        props.comments && h(GameComments, { comments: props.comments }),
+        props.report && h(GameReport, { report: props.report, open: reportOpen, onClose: () => setReportOpen(false) }),
         related.length > 0 && h('section', { className: 'related-section' },
             h('h2', { className: 'pixel-font' }, relatedHeading),
             h('div', { className: 'games-grid related-grid' },
@@ -4085,30 +4654,37 @@ mkdir -p "$(dirname 'assets/react/controllers/GameForm.js')"
 cat > 'assets/react/controllers/GameForm.js' <<'__KONIEC_PLIKU__'
 import React, { useState } from 'react';
 import Layout from './Layout.js';
+import TagPicker from '../TagPicker.js';
 
 const h = React.createElement;
 
 const TEXT_FIELDS = [
     { name: 'title', label: 'Tytuł', maxLength: 180 },
-    { name: 'slug', label: 'Adres URL (slug)', maxLength: 200 },
+    { name: 'slug', label: 'Końcówka adresu gry w katalogu (slug)', maxLength: 200 },
     { name: 'tagline', label: 'Zajawka', maxLength: 255 },
     { name: 'developer', label: 'Twórca', maxLength: 150 },
 ];
 
-export default function GameForm({ game, types, csrfToken, submitUrl, heading, backUrl, ...ui }) {
+// "Wiedźmin 3" becomes "wiedzmin-3".
+const slugify = (text) => text.toLocaleLowerCase('pl').replaceAll('ł', 'l').normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+export default function GameForm({ game, types, knownTags, csrfToken, submitUrl, heading, backUrl, ...ui }) {
     const [values, setValues] = useState({
         title: game?.title ?? '',
         slug: game?.slug ?? '',
         tagline: game?.tagline ?? '',
         developer: game?.developer ?? '',
         description: game?.description ?? '',
-        tags: game?.tags.join(', ') ?? '',
         releaseDate: game?.releaseDate ?? '',
         storeUrl: game?.storeUrl ?? '',
     });
     const [selected, setSelected] = useState(game?.types ?? []);
+    const [tags, setTags] = useState(game?.tags ?? []);
     const [featured, setFeatured] = useState(game?.featured ?? false);
     const [cover, setCover] = useState(null);
+    const [media, setMedia] = useState([]);
+    const [removed, setRemoved] = useState([]);
     const [errors, setErrors] = useState({});
     const [message, setMessage] = useState(null);
     const [sending, setSending] = useState(false);
@@ -4121,17 +4697,15 @@ export default function GameForm({ game, types, csrfToken, submitUrl, heading, b
 
         const data = new FormData();
         data.append('_csrf_token', csrfToken);
-        Object.entries(values).forEach(([name, value]) => {
-            if (name !== 'tags') {
-                data.append(name, value);
-            }
-        });
-        values.tags.split(',').map((tag) => tag.trim()).filter(Boolean).forEach((tag) => data.append('tags[]', tag));
+        Object.entries(values).forEach(([name, value]) => data.append(name, value));
+        tags.forEach((tag) => data.append('tags[]', tag));
         selected.forEach((type) => data.append('types[]', type));
         data.append('featured', featured ? '1' : '0');
         if (cover) {
             data.append('coverImage', cover);
         }
+        media.forEach((file) => data.append('media[]', file));
+        removed.forEach((id) => data.append('removeMedia[]', id));
 
         try {
             const response = await fetch(submitUrl, { method: 'POST', body: data, headers: { Accept: 'application/json' } });
@@ -4158,9 +4732,26 @@ export default function GameForm({ game, types, csrfToken, submitUrl, heading, b
         }),
         errors[name] && h('p', { className: 'form-error', id: `game-${name}-error` }, errors[name].join(' ')),
     );
+    const change = (name, value) => setValues((current) => {
+        const next = { ...current, [name]: value };
+        // The slug of a new game follows the title until the user edits it.
+        if (!game && name === 'title' && current.slug === slugify(current.title)) {
+            next.slug = slugify(value);
+        }
+
+        return next;
+    });
+    const tidy = (name) => {
+        if (name === 'slug') {
+            change(name, slugify(values.slug));
+        } else if (name === 'storeUrl' && /^[^/:\s]+\.[^\s]+$/.test(values.storeUrl.trim())) {
+            change(name, `https://${values.storeUrl.trim()}`);
+        }
+    };
     const bind = (name) => ({
         value: values[name],
-        onChange: (event) => setValues({ ...values, [name]: event.target.value }),
+        onChange: (event) => change(name, event.target.value),
+        onBlur: () => tidy(name),
     });
     const toggle = (value) => setSelected(selected.includes(value) ? selected.filter((type) => type !== value) : [...selected, value]);
 
@@ -4174,7 +4765,10 @@ export default function GameForm({ game, types, csrfToken, submitUrl, heading, b
             backUrl && h('a', { href: backUrl, className: 'btn-arcade btn-dark btn-small back-link' }, '← Wróć do panelu'),
             h('form', { className: 'game-form', onSubmit: submit, noValidate: true },
                 message && h('p', { className: 'flash flash-error', role: 'alert' }, message),
-                TEXT_FIELDS.map(({ name, label, maxLength }) => field(name, label, (props) => h('input', { ...props, ...bind(name), type: 'text', maxLength }))),
+                TEXT_FIELDS.map(({ name, label, maxLength }) => field(name, label, (props) => h(React.Fragment, null,
+                    h('input', { ...props, ...bind(name), type: 'text', maxLength }),
+                    name === 'slug' && h('p', { className: 'form-note' }, `Strona gry: /gry/${values.slug || '…'}. Adres sklepu lub strony www wpisz w polu „Adres sklepu”.`),
+                ))),
                 field('description', 'Opis (akapity oddziel pustą linią)', (props) => h('textarea', { ...props, ...bind('description'), rows: 8 })),
                 h('fieldset', { className: 'field', 'aria-invalid': errors.types ? 'true' : undefined },
                     h('legend', null, 'Typy'),
@@ -4184,7 +4778,7 @@ export default function GameForm({ game, types, csrfToken, submitUrl, heading, b
                     ))),
                     errors.types && h('p', { className: 'form-error' }, errors.types.join(' ')),
                 ),
-                field('tags', 'Tagi (po przecinku)', (props) => h('input', { ...props, ...bind('tags'), type: 'text' })),
+                field('tags', 'Tagi', (inputProps) => h(TagPicker, { tags, knownTags, onChange: setTags, inputProps })),
                 field('releaseDate', 'Data premiery', (props) => h('input', { ...props, ...bind('releaseDate'), type: 'date' })),
                 field('storeUrl', 'Adres sklepu (opcjonalnie)', (props) => h('input', { ...props, ...bind('storeUrl'), type: 'url', maxLength: 255 })),
                 field('coverImage', 'Okładka (PNG, JPEG, WebP lub SVG, do 2 MB)', (props) => h('input', {
@@ -4193,11 +4787,266 @@ export default function GameForm({ game, types, csrfToken, submitUrl, heading, b
                     accept: 'image/png,image/jpeg,image/webp,image/svg+xml',
                     onChange: (event) => setCover(event.target.files[0] ?? null),
                 })),
+                game?.media.length > 0 && h('fieldset', { className: 'field' },
+                    h('legend', null, 'Zapisane screeny i wideo'),
+                    h('div', { className: 'media-grid' }, game.media.map((item) => h('label', { key: item.id, className: 'media-item' },
+                        item.type === 'video'
+                            ? h('video', { src: item.url, preload: 'metadata', muted: true })
+                            : h('img', { src: item.url, alt: '' }),
+                        h('span', { className: 'checkbox-label' },
+                            h('input', {
+                                type: 'checkbox',
+                                checked: removed.includes(item.id),
+                                onChange: () => setRemoved(removed.includes(item.id) ? removed.filter((id) => id !== item.id) : [...removed, item.id]),
+                            }),
+                            ' Usuń',
+                        ),
+                    ))),
+                ),
+                field('media', 'Screeny i wideo (PNG, JPEG, WebP, MP4 lub WebM, do 15 MB, najwyżej 8)', (props) => h('input', {
+                    ...props,
+                    type: 'file',
+                    multiple: true,
+                    accept: 'image/png,image/jpeg,image/webp,video/mp4,video/webm',
+                    onChange: (event) => setMedia([...event.target.files]),
+                })),
                 h('label', { className: 'checkbox-label' },
                     h('input', { type: 'checkbox', name: 'featured', checked: featured, onChange: (event) => setFeatured(event.target.checked) }),
                     ' Polecana przez redakcję',
                 ),
                 h('button', { type: 'submit', className: 'btn-arcade btn-green', disabled: sending }, sending ? 'Zapisywanie…' : 'Zapisz grę'),
+            ),
+        ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/GameRating.js')"
+cat > 'assets/react/controllers/GameRating.js' <<'__KONIEC_PLIKU__'
+import React, { useState } from 'react';
+import csrfFormData from '../csrfFormData.js';
+
+const h = React.createElement;
+const VALUES = [1, 2, 3, 4, 5];
+
+export default function GameRating({ rating }) {
+    const [current, setCurrent] = useState(rating.userRating ?? 0);
+    const [summary, setSummary] = useState({ average: rating.average, count: rating.count });
+    const [message, setMessage] = useState(null);
+    const [error, setError] = useState(null);
+    const [sending, setSending] = useState(false);
+
+    const vote = async (value) => {
+        setSending(true);
+        setMessage(null);
+        setError(null);
+        try {
+            const data = csrfFormData(rating.csrfToken);
+            data.append('value', String(value));
+            const response = await fetch(rating.rateUrl, {
+                method: 'POST',
+                body: data,
+                headers: { Accept: 'application/json' },
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                setError(result.message ?? 'Nie udało się zapisać oceny.');
+            } else {
+                const updated = result.rating ?? {};
+                setCurrent(updated.userRating ?? value);
+                setSummary({
+                    average: updated.average ?? summary.average,
+                    count: updated.count ?? summary.count,
+                });
+                setMessage(result.message ?? 'Zapisano ocenę.');
+            }
+        } catch {
+            setError('Nie udało się połączyć z serwerem.');
+        }
+        setSending(false);
+    };
+
+    const countLabel = 1 === summary.count ? '1 głos' : `${summary.count} głosów`;
+    const averageLabel = null !== summary.average && summary.count > 0
+        ? `Średnia: ${Number(summary.average).toFixed(1)} / 5 (${countLabel})`
+        : 'Brak ocen. Bądź pierwszy!';
+
+    return h('section', { className: 'arcade-panel game-rating', 'aria-labelledby': 'game-rating-title' },
+        h('div', { className: 'panel-head' },
+            h('h2', { id: 'game-rating-title' }, 'Ocena gry'),
+        ),
+        h('p', { className: 'rating-summary' }, averageLabel),
+        rating.canRate
+            ? h(React.Fragment, null,
+                h('div', { className: 'rating-buttons', role: 'group', 'aria-label': 'Wybierz ocenę od 1 do 5' },
+                    VALUES.map((value) => h('button', {
+                        key: value,
+                        type: 'button',
+                        className: value <= current ? 'rating-star is-active' : 'rating-star',
+                        'aria-label': `Oceń na ${value} z 5`,
+                        'aria-pressed': current === value ? 'true' : 'false',
+                        disabled: sending,
+                        onClick: () => vote(value),
+                    },
+                        h('svg', { viewBox: '0 0 48 48', 'aria-hidden': 'true' },
+                            h('path', { d: 'M24 2l6.5 13.6 14.9 2-10.9 10.3 2.8 14.8L24 35.500 10.700 42.700l2.800-14.800L2.600 17.600l14.900-2z' }),
+                            h('text', { x: 24, y: 26 }, value),
+                        ),
+                    )),
+                ),
+                current > 0 && h('p', { className: 'form-note' }, `Twoja ocena: ${current} / 5`),
+            )
+            : h('p', { className: 'form-note' },
+                'Zaloguj się, aby ocenić grę. ',
+                rating.loginUrl && h('a', { href: rating.loginUrl }, 'Zaloguj się'),
+            ),
+        message && h('p', { className: 'flash flash-success', role: 'status' }, message),
+        error && h('p', { className: 'flash flash-error', role: 'alert' }, error),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/GameReport.js')"
+cat > 'assets/react/controllers/GameReport.js' <<'__KONIEC_PLIKU__'
+import React, { useEffect, useRef, useState } from 'react';
+import csrfFormData from '../csrfFormData.js';
+
+const h = React.createElement;
+
+export default function GameReport({ report, open, onClose }) {
+    const closeRef = useRef(null);
+    const reasons = report.reasons ?? [];
+    const [reason, setReason] = useState(reasons[0]?.value ?? '');
+    const [description, setDescription] = useState('');
+    const [contactEmail, setContactEmail] = useState(report.contactEmail ?? '');
+    const [website, setWebsite] = useState('');
+    const [message, setMessage] = useState(null);
+    const [error, setError] = useState(null);
+    const [sending, setSending] = useState(false);
+
+    useEffect(() => {
+        if (!open) {
+            return undefined;
+        }
+
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                onClose();
+            }
+        };
+        const previousFocus = document.activeElement;
+        document.addEventListener('keydown', onKeyDown);
+        closeRef.current?.focus();
+
+        return () => {
+            document.removeEventListener('keydown', onKeyDown);
+            previousFocus?.focus();
+        };
+    }, [open]);
+
+    const submit = async (event) => {
+        event.preventDefault();
+        setSending(true);
+        setMessage(null);
+        setError(null);
+        try {
+            const data = csrfFormData(report.csrfToken);
+            data.append('reason', reason);
+            data.append('description', description);
+            data.append('contactEmail', contactEmail);
+            data.append('website', website);
+            const response = await fetch(report.url, {
+                method: 'POST',
+                body: data,
+                headers: { Accept: 'application/json' },
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const errors = Object.values(result.errors ?? {}).flat().join(' ');
+                setError(errors || result.message || 'Nie udało się wysłać zgłoszenia.');
+            } else {
+                setMessage(result.message ?? 'Dziękujemy. Zgłoszenie zostało wysłane do supportu.');
+                setDescription('');
+            }
+        } catch {
+            setError('Nie udało się połączyć z serwerem.');
+        }
+        setSending(false);
+    };
+
+    if (!open) {
+        return null;
+    }
+
+    return h('div', {
+        className: 'modal-backdrop',
+        onClick: (event) => {
+            if (event.target === event.currentTarget) {
+                onClose();
+            }
+        },
+    },
+        h('div', { className: 'legal-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'game-report-title' },
+            h('div', { className: 'legal-modal-header' },
+                h('h2', { id: 'game-report-title', className: 'pixel-font' }, 'Zgłoś problem z grą'),
+                h('button', {
+                    ref: closeRef,
+                    type: 'button',
+                    className: 'modal-close',
+                    'aria-label': 'Zamknij popup',
+                    onClick: onClose,
+                }, '×'),
+            ),
+            h('div', { className: 'legal-modal-body' },
+                h('p', { className: 'form-note' }, 'Zauważyłeś błąd w danych gry lub nie działa odnośnik? Napisz do supportu.'),
+                h('form', { className: 'game-form report-form', onSubmit: submit, noValidate: true },
+                    message && h('p', { className: 'flash flash-success', role: 'status' }, message),
+                    error && h('p', { className: 'flash flash-error', role: 'alert' }, error),
+                    h('div', { className: 'field' },
+                        h('label', { htmlFor: 'report-reason' }, 'Powód'),
+                        h('select', {
+                            id: 'report-reason',
+                            name: 'reason',
+                            value: reason,
+                            onChange: (event) => setReason(event.target.value),
+                        }, reasons.map((item) => h('option', { key: item.value, value: item.value }, item.label))),
+                    ),
+                    h('div', { className: 'field' },
+                        h('label', { htmlFor: 'report-description' }, 'Opis problemu'),
+                        h('textarea', {
+                            id: 'report-description',
+                            name: 'description',
+                            rows: 4,
+                            maxLength: 4000,
+                            required: true,
+                            value: description,
+                            onChange: (event) => setDescription(event.target.value),
+                        }),
+                    ),
+                    h('div', { className: 'field' },
+                        h('label', { htmlFor: 'report-email' }, 'E-mail kontaktowy'),
+                        h('input', {
+                            id: 'report-email',
+                            name: 'contactEmail',
+                            type: 'email',
+                            maxLength: 180,
+                            required: true,
+                            value: contactEmail,
+                            onChange: (event) => setContactEmail(event.target.value),
+                        }),
+                    ),
+                    h('div', { className: 'honeypot', 'aria-hidden': 'true' },
+                        h('label', { htmlFor: 'report-website' }, 'Strona WWW'),
+                        h('input', {
+                            id: 'report-website',
+                            name: 'website',
+                            type: 'text',
+                            tabIndex: -1,
+                            autoComplete: 'off',
+                            value: website,
+                            onChange: (event) => setWebsite(event.target.value),
+                        }),
+                    ),
+                    h('button', { type: 'submit', className: 'btn-arcade btn-blue btn-small', disabled: sending }, sending ? 'Wysyłanie…' : 'Wyślij zgłoszenie'),
+                ),
             ),
         ),
     );
@@ -4262,10 +5111,14 @@ export default function GamesManager({ games, isAdmin, csrfToken }) {
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'assets/react/controllers/Layout.js')"
 cat > 'assets/react/controllers/Layout.js' <<'__KONIEC_PLIKU__'
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import NewsletterBox from './NewsletterBox.js';
+import LegalDocumentModal from './LegalDocumentModal.js';
+import CookieConsent from './CookieConsent.js';
+import { OPEN_LEGAL_DOCUMENT_EVENT } from './LegalDocumentLink.js';
 
 const h = React.createElement;
+const EMPTY_DOCUMENTS = [];
 
 const CLOUDS = [
     { width: '8rem', height: '2.5rem', top: '5rem', opacity: 0.8, animationDuration: '35s' },
@@ -4284,6 +5137,8 @@ function Logo() {
 
 export default function Layout({ children, ...ui }) {
     const [menuOpen, setMenuOpen] = useState(false);
+    const [activeDocument, setActiveDocument] = useState(null);
+    const [cookieSettingsRequest, setCookieSettingsRequest] = useState(0);
 
     const links = [
         { label: 'Katalog gier', url: ui.catalogUrl },
@@ -4291,83 +5146,250 @@ export default function Layout({ children, ...ui }) {
         { label: 'Panel twórcy', url: ui.panelUrl },
         { label: 'Admin', url: ui.adminUrl },
         { label: 'Zaloguj', url: ui.loginUrl },
+        { label: 'Zarejestruj', url: ui.registerUrl },
     ].filter((link) => link.url);
+    const documents = ui.footer?.documents ?? EMPTY_DOCUMENTS;
+    const patroniteUrl = ui.footer?.patroniteUrl;
+    const openDocument = useCallback((slug) => {
+        const document = documents.find((item) => item.slug === slug);
+        if (!document) {
+            return false;
+        }
+        setActiveDocument(document);
+
+        return true;
+    }, [documents]);
+    const closeDocument = useCallback(() => setActiveDocument(null), []);
+    const openCookieSettings = useCallback(() => setCookieSettingsRequest((value) => value + 1), []);
+
+    useEffect(() => {
+        const listener = (event) => {
+            if (event.detail?.slug) {
+                openDocument(event.detail.slug);
+            }
+        };
+        window.addEventListener(OPEN_LEGAL_DOCUMENT_EVENT, listener);
+
+        return () => window.removeEventListener(OPEN_LEGAL_DOCUMENT_EVENT, listener);
+    }, [openDocument]);
 
     return h(React.Fragment, null,
-        h('a', { className: 'skip-link', href: '#primary' }, 'Przejdź do treści'),
-        h('div', { className: 'sky-clouds', 'aria-hidden': 'true' },
-            CLOUDS.map((cloud, index) => h('div', { className: 'cloud', key: index, style: cloud })),
-        ),
-        h('header', { className: 'site-header' },
-            h('div', { className: 'pjb-container site-header-inner' },
-                h('div', { className: 'header-inner' },
-                    h('div', { className: 'brand' },
-                        h('a', { href: ui.homeUrl, className: 'logo-frame floating', 'aria-label': 'Poziom Jeden — strona główna' },
-                            h(Logo),
-                        ),
-                        h('div', null,
-                            h('a', { href: ui.homeUrl, className: 'brand-name pixel-font' }, 'Poziom Jeden'),
-                            h('span', { className: 'brand-tag' }, 'Katalog gier'),
-                        ),
-                    ),
-                    h('button', {
-                        type: 'button',
-                        className: 'nav-toggle',
-                        'aria-expanded': menuOpen ? 'true' : 'false',
-                        'aria-controls': 'pjb-nav',
-                        'aria-label': menuOpen ? 'Zamknij menu' : 'Otwórz menu',
-                        onClick: () => setMenuOpen(!menuOpen),
-                    },
-                    h('span'), h('span'), h('span'),
-                    ),
-                    h('nav', { id: 'pjb-nav', className: menuOpen ? 'main-nav open' : 'main-nav', 'aria-label': 'Menu główne' },
-                        h('ul', null,
-                            links.map((link) => h('li', { key: link.label },
-                                h('a', { href: link.url, onClick: () => setMenuOpen(false) }, link.label),
-                            )),
-                            ui.username && h('li', { className: 'nav-user' },
-                                h('span', null, ui.username),
+            h('a', { className: 'skip-link', href: '#primary' }, 'Przejdź do treści'),
+            h('div', { className: 'sky-clouds', 'aria-hidden': 'true' },
+                CLOUDS.map((cloud, index) => h('div', { className: 'cloud', key: index, style: cloud })),
+            ),
+            h('header', { className: 'site-header' },
+                h('div', { className: 'pjb-container site-header-inner' },
+                    h('div', { className: 'header-inner' },
+                        h('div', { className: 'brand' },
+                            h('a', { href: ui.homeUrl, className: 'logo-frame floating', 'aria-label': 'Poziom Jeden — strona główna' },
+                                h(Logo),
                             ),
-                            ui.logoutUrl && h('li', null,
-                                h('form', { method: 'post', action: ui.logoutUrl, className: 'logout-form' },
-                                    h('input', { type: 'hidden', name: '_csrf_token', 'data-controller': 'csrf-protection', defaultValue: ui.logoutToken }),
-                                    h('button', { type: 'submit', className: 'nav-logout' }, 'Wyloguj'),
+                            h('div', null,
+                                h('a', { href: ui.homeUrl, className: 'brand-name pixel-font' }, 'Poziom Jeden'),
+                                h('span', { className: 'brand-tag' }, 'Katalog gier'),
+                            ),
+                        ),
+                        h('button', {
+                            type: 'button',
+                            className: 'nav-toggle',
+                            'aria-expanded': menuOpen ? 'true' : 'false',
+                            'aria-controls': 'pjb-nav',
+                            'aria-label': menuOpen ? 'Zamknij menu' : 'Otwórz menu',
+                            onClick: () => setMenuOpen(!menuOpen),
+                        },
+                        h('span'), h('span'), h('span'),
+                        ),
+                        h('nav', { id: 'pjb-nav', className: menuOpen ? 'main-nav open' : 'main-nav', 'aria-label': 'Menu główne' },
+                            h('ul', null,
+                                links.map((link) => h('li', { key: link.label },
+                                    h('a', { href: link.url, onClick: () => setMenuOpen(false) }, link.label),
+                                )),
+                                ui.username && h('li', { className: 'nav-user' },
+                                    h('span', null, ui.username),
+                                ),
+                                ui.logoutUrl && h('li', null,
+                                    h('form', { method: 'post', action: ui.logoutUrl, className: 'logout-form' },
+                                        h('input', { type: 'hidden', name: '_csrf_token', 'data-controller': 'csrf-protection', defaultValue: ui.logoutToken }),
+                                        h('button', { type: 'submit', className: 'nav-logout' }, 'Wyloguj'),
+                                    ),
                                 ),
                             ),
                         ),
                     ),
                 ),
             ),
-        ),
-        h('main', { id: 'primary', className: 'site-main' },
-            h('div', { className: 'pjb-container' }, children, h(NewsletterBox, ui.newsletter)),
-        ),
-        h('footer', { className: 'site-footer' },
-            h('div', { className: 'pjb-container' },
-                h('div', { className: 'footer-top' },
-                    h('div', null,
-                        h('div', { className: 'brand', style: { gap: '0.75rem' } },
-                            h('div', { className: 'logo-frame footer-logo' }, h(Logo)),
-                            h('p', { className: 'footer-brand pixel-font' }, 'Poziom Jeden'),
+            h('main', { id: 'primary', className: 'site-main' },
+                h('div', { className: 'pjb-container' }, children, h(NewsletterBox, ui.newsletter)),
+            ),
+            h('footer', { className: 'site-footer' },
+                h('div', { className: 'pjb-container' },
+                    h('div', { className: 'footer-top' },
+                        h('div', null,
+                            h('div', { className: 'brand', style: { gap: '0.75rem' } },
+                                h('div', { className: 'logo-frame footer-logo' }, h(Logo)),
+                                h('p', { className: 'footer-brand pixel-font' }, 'Poziom Jeden'),
+                            ),
+                            h('p', { className: 'footer-desc' }, 'Polska grupa twórców gier niezależnych i katalog ich produkcji.'),
+                            h('a', { href: ui.homeUrl, className: 'btn-arcade btn-dark btn-small' }, 'Wróć na stronę główną'),
                         ),
-                        h('p', { className: 'footer-desc' }, 'Polska grupa twórców gier niezależnych i katalog ich produkcji.'),
-                        h('a', { href: ui.homeUrl, className: 'btn-arcade btn-dark btn-small' }, 'Wróć na stronę główną'),
-                    ),
-                    h('div', { className: 'footer-widgets' },
-                        h('div', { className: 'footer-widget' },
-                            h('h3', { className: 'widget-title pixel-font' }, 'Menu'),
-                            h('nav', { className: 'footer-nav', 'aria-label': 'Menu stopki' },
-                                h('ul', null,
-                                    links.map((link) => h('li', { key: link.label },
-                                        h('a', { href: link.url }, link.label),
-                                    )),
+                        h('div', { className: 'footer-widgets' },
+                            h('div', { className: 'footer-widget' },
+                                h('h3', { className: 'widget-title pixel-font' }, 'Menu'),
+                                h('nav', { className: 'footer-nav', 'aria-label': 'Menu stopki' },
+                                    h('ul', null,
+                                        links.map((link) => h('li', { key: link.label },
+                                            h('a', { href: link.url }, link.label),
+                                        )),
+                                    ),
+                                ),
+                            ),
+                            documents.length > 0 && h('div', { className: 'footer-widget' },
+                                h('h3', { className: 'widget-title pixel-font' }, 'Dokumenty'),
+                                h('nav', { className: 'footer-nav', 'aria-label': 'Dokumenty prawne' },
+                                    h('ul', null,
+                                        documents.map((document) => h('li', { key: document.url },
+                                            h('a', {
+                                                href: document.url,
+                                                onClick: (event) => {
+                                                    if (openDocument(document.slug)) {
+                                                        event.preventDefault();
+                                                    }
+                                                },
+                                            }, document.title),
+                                        )),
+                                    ),
+                                ),
+                            ),
+                            patroniteUrl && h('div', { className: 'footer-widget' },
+                                h('h3', { className: 'widget-title pixel-font' }, 'Wsparcie'),
+                                h('nav', { className: 'footer-nav', 'aria-label': 'Wsparcie' },
+                                    h('ul', null,
+                                        h('li', null,
+                                            h('a', { href: patroniteUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Patronite'),
+                                        ),
+                                    ),
                                 ),
                             ),
                         ),
                     ),
+                    h('div', { className: 'footer-bottom' },
+                        h('p', { style: { margin: 0 } }, `© ${new Date().getFullYear()} Poziom Jeden • Polska Grupa Twórców Gier • Symfony + React`),
+                        h('div', { className: 'footer-bottom-links' },
+                            ui.blogUrl && h('a', { href: ui.blogUrl, className: 'footer-secret-link' }, 'Blog'),
+                            h('button', { type: 'button', className: 'footer-cookie-link', onClick: openCookieSettings }, 'Ustawienia cookies'),
+                        ),
+                    ),
                 ),
-                h('div', { className: 'footer-bottom' },
-                    h('p', { style: { margin: 0 } }, `© ${new Date().getFullYear()} Poziom Jeden • Polska Grupa Twórców Gier • Symfony + React`),
+            ),
+            h(CookieConsent, { analytics: ui.analytics, documents, settingsRequest: cookieSettingsRequest }),
+            activeDocument && h(LegalDocumentModal, { document: activeDocument, onClose: closeDocument }),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/LegalDocument.js')"
+cat > 'assets/react/controllers/LegalDocument.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+import Layout from './Layout.js';
+
+const h = React.createElement;
+
+export default function LegalDocument(props) {
+    const { document } = props;
+
+    return h(Layout, props,
+        h('article', { className: 'article-card legal-document' },
+            h('div', { className: 'article-content' },
+                h('h1', { className: 'pixel-font' }, document.title),
+                document.paragraphs.map((paragraph, index) => h('p', { key: index }, paragraph)),
+                h('div', { className: 'game-details-actions' },
+                    h('a', { href: props.catalogUrl, className: 'btn-arcade btn-blue btn-small' }, '← Wróć do katalogu'),
+                ),
+            ),
+        ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/LegalDocumentLink.js')"
+cat > 'assets/react/controllers/LegalDocumentLink.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+
+const h = React.createElement;
+export const OPEN_LEGAL_DOCUMENT_EVENT = 'poziomjeden:open-legal-document';
+
+export default function LegalDocumentLink({ document, className, children, ...rest }) {
+    return h('a', {
+        ...rest,
+        className,
+        href: document.url,
+        onClick: (event) => {
+            event.preventDefault();
+            window.dispatchEvent(new CustomEvent(OPEN_LEGAL_DOCUMENT_EVENT, { detail: { slug: document.slug } }));
+        },
+    }, children ?? document.title);
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/LegalDocumentModal.js')"
+cat > 'assets/react/controllers/LegalDocumentModal.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+
+const h = React.createElement;
+
+export default function LegalDocumentModal({ document: doc, onClose }) {
+    const closeRef = React.useRef(null);
+
+    React.useEffect(() => {
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                onClose();
+            }
+        };
+        const previousFocus = document.activeElement;
+        document.addEventListener('keydown', onKeyDown);
+        closeRef.current?.focus();
+
+        return () => {
+            document.removeEventListener('keydown', onKeyDown);
+            if (previousFocus && typeof previousFocus.focus === 'function') {
+                previousFocus.focus();
+            }
+        };
+    }, [onClose]);
+
+    if (!doc) {
+        return null;
+    }
+
+    const titleId = `legal-modal-title-${doc.slug}`;
+
+    return h('div', {
+        className: 'modal-backdrop',
+        onClick: (event) => {
+            if (event.target === event.currentTarget) {
+                onClose();
+            }
+        },
+    },
+        h('div', {
+            className: 'legal-modal',
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-labelledby': titleId,
+        },
+            h('div', { className: 'legal-modal-header' },
+                h('h2', { id: titleId, className: 'pixel-font' }, doc.title),
+                h('button', {
+                    ref: closeRef,
+                    type: 'button',
+                    className: 'modal-close',
+                    'aria-label': 'Zamknij popup',
+                    onClick: onClose,
+                }, '×'),
+            ),
+            h('div', { className: 'legal-modal-body' },
+                doc.paragraphs.map((paragraph, index) => h('p', { key: index }, paragraph)),
+                h('div', { className: 'legal-modal-actions' },
+                    h('a', { href: doc.url, className: 'btn-arcade btn-blue btn-small' }, 'Otwórz jako stronę'),
                 ),
             ),
         ),
@@ -4416,6 +5438,10 @@ export default function Login(props) {
                     }),
                 ),
                 h('button', { type: 'submit', className: 'btn-arcade btn-green' }, 'Zaloguj'),
+            ),
+            props.registerUrl && h('p', { className: 'form-note' },
+                'Nie masz konta? ',
+                h('a', { href: props.registerUrl }, 'Zarejestruj się'),
             ),
         ),
     );
@@ -4525,6 +5551,178 @@ export default function Panel(props) {
             h(GamesManager, props),
         ),
     );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/Register.js')"
+cat > 'assets/react/controllers/Register.js' <<'__KONIEC_PLIKU__'
+import React, { useState } from 'react';
+import Layout from './Layout.js';
+import LegalDocumentLink from './LegalDocumentLink.js';
+
+const h = React.createElement;
+
+export default function Register(props) {
+    const { registerUrl, csrfToken, regulationsUrl, loginUrl } = props;
+    const [result, setResult] = useState(null);
+    const [sending, setSending] = useState(false);
+    const regulationsDocument = (props.footer?.documents ?? []).find((document) => document.url === regulationsUrl || document.slug === 'regulamin');
+
+    const submit = async (event) => {
+        event.preventDefault();
+        setSending(true);
+        setResult(null);
+        try {
+            const response = await fetch(registerUrl, {
+                method: 'POST',
+                body: new FormData(event.target),
+                headers: { Accept: 'application/json' },
+            });
+            if (response.status === 429) {
+                setResult({ ok: false, message: 'Za dużo prób. Spróbuj za kilkanaście minut.' });
+            } else {
+                const { message } = await response.json();
+                setResult({ ok: response.ok, message });
+            }
+        } catch {
+            setResult({ ok: false, message: 'Nie udało się wysłać formularza. Spróbuj ponownie.' });
+        }
+        setSending(false);
+    };
+
+    return h(Layout, props,
+        h('section', { className: 'page-banner' },
+            h('span', { className: 'page-banner-label pixel-font' }, 'Strefa twórcy'),
+            h('h1', { className: 'pixel-font' }, 'Utwórz konto'),
+            h('p', { className: 'banner-desc' }, 'Konto pozwala dodawać i zarządzać własnymi grami w katalogu Poziom Jeden.'),
+        ),
+        h('section', { className: 'arcade-panel login-panel' },
+            result && h('p', { className: result.ok ? 'flash flash-success' : 'flash flash-error', role: 'status' }, result.message),
+            h('form', { className: 'game-form', onSubmit: submit, noValidate: true },
+                h('input', { type: 'hidden', name: '_csrf_token', 'data-controller': 'csrf-protection', defaultValue: csrfToken }),
+                h('div', { className: 'field' },
+                    h('label', { htmlFor: 'register-email' }, 'E-mail'),
+                    h('input', {
+                        id: 'register-email',
+                        type: 'email',
+                        name: 'email',
+                        autoComplete: 'email',
+                        maxLength: 180,
+                        required: true,
+                    }),
+                ),
+                h('div', { className: 'field' },
+                    h('label', { htmlFor: 'register-password' }, 'Hasło (co najmniej 8 znaków)'),
+                    h('input', {
+                        id: 'register-password',
+                        type: 'password',
+                        name: 'password',
+                        autoComplete: 'new-password',
+                        minLength: 8,
+                        required: true,
+                    }),
+                ),
+                h('label', { className: 'checkbox-label terms-accept' },
+                    h('input', { type: 'checkbox', name: 'termsAccepted', value: '1', required: true }),
+                    h('span', null,
+                        'Akceptuję ',
+                        regulationsDocument
+                            ? h(LegalDocumentLink, { document: regulationsDocument }, 'regulamin')
+                            : h('a', { href: regulationsUrl }, 'regulamin'),
+                        ' serwisu Poziom Jeden.',
+                    ),
+                ),
+                h('button', { type: 'submit', className: 'btn-arcade btn-green', disabled: sending }, sending ? 'Tworzenie konta…' : 'Zarejestruj się'),
+            ),
+            loginUrl && h('p', { className: 'form-note' },
+                'Masz już konto? ',
+                h('a', { href: loginUrl }, 'Zaloguj się'),
+            ),
+        ),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/ReportsManager.js')"
+cat > 'assets/react/controllers/ReportsManager.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+
+const h = React.createElement;
+
+export default function ReportsManager({ reports, reportsCsrfToken }) {
+    if (!reports || reports.length === 0) {
+        return h('p', { className: 'form-note' }, 'Brak zgłoszeń gier.');
+    }
+
+    return h('ul', { className: 'reports-list' }, reports.map((report) => h('li', {
+        key: report.id,
+        className: report.resolved ? 'report-item is-resolved' : 'report-item',
+    },
+        h('div', { className: 'report-head' },
+            h('a', { href: report.gameUrl }, report.gameTitle),
+            h('span', { className: report.resolved ? 'report-status is-resolved' : 'report-status' },
+                report.resolved ? 'Obsłużone' : 'Oczekuje',
+            ),
+        ),
+        h('p', { className: 'report-meta' }, `${report.reasonLabel} • ${report.createdAtDisplay}`),
+        h('p', { className: 'report-description' }, report.description),
+        h('p', { className: 'report-meta' }, `Kontakt: ${report.contactEmail}${report.reporterEmail ? ` (konto: ${report.reporterEmail})` : ' (gość)'}`),
+        !report.resolved && h('form', { method: 'post', action: report.resolveUrl },
+            h('input', { type: 'hidden', name: '_csrf_token', value: reportsCsrfToken }),
+            h('button', { type: 'submit', className: 'btn-arcade btn-green btn-small' }, 'Oznacz jako obsłużone'),
+        ),
+    )));
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/controllers/SettingsForm.js')"
+cat > 'assets/react/controllers/SettingsForm.js' <<'__KONIEC_PLIKU__'
+import React from 'react';
+
+const h = React.createElement;
+
+const FIELDS = [
+    { name: 'ga4Id', label: 'Google Analytics 4 (ID pomiaru)', placeholder: 'G-ABC123XYZ', hint: 'Wklej identyfikator zaczynający się od G-.' },
+    { name: 'gtmId', label: 'Google Tag Manager', placeholder: 'GTM-ABC123', hint: 'Kontener ładowany w head po zgodzie na analitykę.' },
+    { name: 'metaPixelId', label: 'Meta (Facebook) Pixel', placeholder: '1234567890', hint: 'Sam numer piksela, bez prefiksu.' },
+    { name: 'hotjarId', label: 'Hotjar', placeholder: '1234567', hint: 'Numeryczny identyfikator witryny.' },
+    { name: 'clarityId', label: 'Microsoft Clarity', placeholder: 'abcdefghij', hint: 'Identyfikator projektu Clarity.' },
+    { name: 'googleSiteVerification', label: 'Google Search Console', placeholder: 'kod-weryfikacyjny', hint: 'Wartość znacznika google-site-verification.' },
+    { name: 'patroniteUrl', label: 'Link do Patronite', placeholder: 'https://patronite.pl/twojprofil', hint: 'Pokazywany w stopce serwisu.' },
+];
+
+export default function SettingsForm({ settings, settingsSaveUrl, settingsCsrfToken }) {
+    return h('form', { className: 'game-form settings-form', method: 'post', action: settingsSaveUrl },
+        h('input', { type: 'hidden', name: '_csrf_token', 'data-controller': 'csrf-protection', defaultValue: settingsCsrfToken }),
+        h('div', { className: 'settings-grid' }, FIELDS.map((field) => h('div', { className: 'field', key: field.name },
+            h('label', { htmlFor: `settings-${field.name}` }, field.label),
+            h('input', {
+                id: `settings-${field.name}`,
+                type: field.name === 'patroniteUrl' ? 'url' : 'text',
+                name: field.name,
+                defaultValue: settings[field.name] ?? '',
+                placeholder: field.placeholder,
+                maxLength: 255,
+            }),
+            h('span', { className: 'field-hint' }, field.hint),
+        ))),
+        h('p', { className: 'form-note' }, 'Puste pole wyłącza daną integrację. Skrypty są ładowane tylko dla poprawnych identyfikatorów i po zgodzie użytkownika.'),
+        h('button', { type: 'submit', className: 'btn-arcade btn-green' }, 'Zapisz ustawienia'),
+    );
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'assets/react/csrfFormData.js')"
+cat > 'assets/react/csrfFormData.js' <<'__KONIEC_PLIKU__'
+import { generateCsrfToken } from '../controllers/csrf_protection_controller.js';
+
+// fetch() fires no submit event, so the token and its cookie are made here.
+export default function csrfFormData(token) {
+    const form = document.createElement('form');
+    const field = document.createElement('input');
+    field.type = 'hidden';
+    field.name = '_csrf_token';
+    field.defaultValue = token ?? '';
+    form.append(field);
+    generateCsrfToken(form);
+
+    return new FormData(form);
 }
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'assets/stimulus_bootstrap.js')"
@@ -4964,6 +6162,8 @@ textarea {
 .filter-field select,
 .game-form input:not([type="checkbox"]):not([type="file"]),
 .game-form textarea,
+.game-form input[type="search"],
+.game-form select,
 .dictionary-form input {
     width: 100%;
     border: 3px solid #000;
@@ -5311,6 +6511,25 @@ fieldset.field legend {
     font-size: 0.9rem;
 }
 
+.form-note {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.field-hint {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+}
+
 .flash-list {
     display: flex;
     flex-direction: column;
@@ -5557,6 +6776,200 @@ fieldset.field legend {
     grid-template-columns: repeat(3, 1fr);
 }
 
+/* Ratings, comments and reports */
+.game-rating,
+.game-comments,
+.rating-summary {
+    margin: 0 0 0.75rem;
+    font-weight: 900;
+}
+
+.rating-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.rating-star {
+    width: 60px;
+    height: 60px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.rating-star svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 3;
+    stroke-linejoin: round;
+}
+
+.rating-star text {
+    fill: #000;
+    stroke: none;
+    font-size: 16px;
+    font-weight: 800;
+    text-anchor: middle;
+    dominant-baseline: middle;
+}
+
+.rating-star.is-active svg {
+    fill: var(--m-yellow);
+}
+
+.rating-star:hover svg {
+    transform: scale(1.08);
+}
+
+.rating-star:active svg {
+    transform: scale(0.95);
+}
+
+.rating-star:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.tag-chosen,
+.tag-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.5rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tag-picker button.tag {
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.tag-picker input {
+    width: 100%;
+}
+
+.comment-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    padding: 0.2rem 0.6rem;
+    border: 3px solid #000;
+    border-radius: 999px;
+    background: var(--m-yellow);
+    font-weight: 900;
+    font-size: 0.85rem;
+}
+
+.comment-list,
+.reports-list {
+    list-style: none;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.comment-item,
+.report-item {
+    background: #f9fafb;
+    border: 3px solid #000;
+    border-radius: 16px;
+    padding: 0.9rem 1rem;
+}
+
+.comment-meta,
+.report-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.4rem;
+}
+
+.comment-meta strong,
+.report-head a {
+    font-weight: 900;
+    color: var(--ink);
+}
+
+.comment-meta time,
+.report-meta {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.comment-content,
+.report-description {
+    margin: 0 0 0.75rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.report-item.is-resolved {
+    opacity: 0.8;
+}
+
+.report-status {
+    padding: 0.2rem 0.6rem;
+    border: 2px solid #000;
+    border-radius: 999px;
+    background: var(--m-yellow);
+    font-size: 0.75rem;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.report-status.is-resolved {
+    background: #d8f7d8;
+}
+
+.report-meta {
+    margin: 0 0 0.5rem;
+}
+
+.honeypot {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+/* Screenshots and videos */
+.media-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 1rem;
+}
+
+.media-grid img,
+.media-grid video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    background: #000;
+    border: 3px solid #000;
+    border-radius: 14px;
+}
+
+.media-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
 /* Newsletter */
 .newsletter {
     max-width: 640px;
@@ -5613,6 +7026,26 @@ fieldset.field legend {
     margin: 0 auto;
 }
 
+/* A sentence, not a field name */
+.game-form .terms-accept {
+    font-size: 0.9rem;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* The global input style is for text fields */
+.terms-accept input {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    accent-color: var(--m-green);
+}
+
+/* Room for the hard shadow of the button above the note */
+.login-panel .game-form + .form-note {
+    margin-top: 1.5rem;
+}
+
 .error-404 {
     text-align: center;
     padding: 3rem 1.5rem;
@@ -5638,6 +7071,61 @@ fieldset.field legend {
 
 .error-404 .btn-arcade {
     margin: 0 auto;
+}
+
+.activation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+.activation-actions .btn-arcade {
+    margin: 0;
+}
+
+/* Legal documents and blog */
+.legal-document {
+    max-width: 900px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.legal-document h1 {
+    font-size: clamp(1.2rem, 4vw, 1.8rem);
+    line-height: 1.35;
+    margin-bottom: 1.5rem;
+}
+
+.blog-list {
+    display: grid;
+    gap: 1.5rem;
+    margin-bottom: 3rem;
+}
+
+.blog-card {
+    margin: 0;
+}
+
+.blog-card h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.4rem;
+    font-weight: 900;
+}
+
+.blog-card h2 a {
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.blog-card h2 a:hover {
+    color: var(--m-blue);
+}
+
+.blog-card p {
+    margin: 0 0 1rem;
+    font-weight: 700;
+    color: var(--muted);
 }
 
 /* Footer */
@@ -5681,7 +7169,7 @@ fieldset.field legend {
 
 .footer-widgets {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 2rem;
     flex: 1;
 }
@@ -5723,6 +7211,322 @@ fieldset.field legend {
     text-transform: uppercase;
     letter-spacing: 0.2em;
     color: #6b7280;
+}
+
+.footer-secret-link {
+    display: inline-block;
+    margin-top: 0.75rem;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: #9ca3af;
+    text-decoration: none;
+    opacity: 0.45;
+}
+
+.footer-secret-link:hover {
+    color: var(--m-blue);
+    opacity: 1;
+}
+
+.footer-bottom-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 0.75rem;
+}
+
+.footer-bottom-links .footer-secret-link {
+    margin-top: 0;
+}
+
+.footer-cookie-link {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: #6b7280;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.footer-cookie-link:hover {
+    color: var(--m-blue);
+}
+
+/* Legal document modal */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+}
+
+.legal-modal {
+    width: min(760px, 100%);
+    max-height: min(85vh, 820px);
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 4px solid #000;
+    border-radius: 28px;
+    box-shadow: 10px 10px 0 #000;
+    padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.legal-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1rem;
+    border-bottom: 4px dashed #000;
+}
+
+.legal-modal-header h2 {
+    margin: 0;
+    font-size: clamp(1rem, 3vw, 1.35rem);
+    line-height: 1.4;
+}
+
+.modal-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border: 3px solid #000;
+    border-radius: 12px;
+    background: var(--m-yellow);
+    box-shadow: 3px 3px 0 #000;
+    color: #000;
+    font-size: 1.5rem;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.modal-close:hover {
+    background: var(--m-red);
+    color: #fff;
+}
+
+/* Only the body scrolls, so that the scrollbar stays inside the rounded frame */
+.legal-modal-body {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 0.9rem 0.5rem 0;
+}
+
+.legal-modal-body::-webkit-scrollbar {
+    width: 18px;
+}
+
+.legal-modal-body::-webkit-scrollbar-track {
+    background: #fff;
+    border: 3px solid #000;
+    border-radius: 999px;
+}
+
+.legal-modal-body::-webkit-scrollbar-thumb {
+    background: var(--m-yellow);
+    border: 3px solid #000;
+    border-radius: 999px;
+}
+
+.legal-modal-body::-webkit-scrollbar-thumb:hover {
+    background: var(--m-red);
+}
+
+/* Firefox: setting these in Chrome would turn off the rules above */
+@supports not selector(::-webkit-scrollbar) {
+    .legal-modal-body {
+        scrollbar-color: var(--m-yellow) #fff;
+    }
+}
+
+.legal-modal-body p {
+    margin: 0 0 1.1em;
+    color: #1f2937;
+    font-weight: 600;
+}
+
+.legal-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 1.5rem;
+}
+
+/* Reopens the cookie settings; below the banner and the popups */
+.cookie-fab {
+    position: fixed;
+    left: 1rem;
+    bottom: 3.5rem;
+    z-index: 150;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    background: #fff;
+    border: 3px solid #000;
+    border-radius: 50%;
+    box-shadow: 4px 4px 0 #000;
+    cursor: pointer;
+}
+
+.cookie-fab:hover {
+    background: var(--m-yellow);
+}
+
+.cookie-fab:active {
+    transform: translate(3px, 3px);
+    box-shadow: 1px 1px 0 #000;
+}
+
+/* Cookie consent banner */
+.cookie-banner {
+    position: fixed;
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 180;
+    max-width: 980px;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    margin: 0 auto;
+    padding: 1.25rem;
+    background: #fff;
+    border: 4px solid #000;
+    border-radius: 24px;
+    box-shadow: 8px 8px 0 #000;
+}
+
+.cookie-banner-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+}
+
+.cookie-banner-head h2 {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.cookie-banner-text {
+    margin: 0 0 0.5rem;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+.cookie-banner-links {
+    margin: 0 0 1rem;
+    font-size: 0.9rem;
+    font-weight: 800;
+}
+
+.cookie-toggles {
+    display: grid;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+}
+
+.cookie-toggle {
+    padding: 0.6rem 0.8rem;
+    background: #f9fafb;
+    border: 3px solid #000;
+    border-radius: 14px;
+}
+
+.cookie-toggle-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    cursor: pointer;
+}
+
+.cookie-toggle-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.cookie-toggle-hint {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.cookie-switch {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 52px;
+    height: 28px;
+    margin: 0;
+    flex-shrink: 0;
+    border: 3px solid #000;
+    border-radius: 999px;
+    background: #d1d5db;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.cookie-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border: 2px solid #000;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s ease;
+}
+
+.cookie-switch:checked {
+    background: var(--m-green);
+}
+
+.cookie-switch:checked::after {
+    transform: translateX(20px);
+}
+
+.cookie-switch:disabled {
+    background: var(--m-blue);
+    opacity: 1;
+    cursor: not-allowed;
+}
+
+.cookie-switch:disabled::after {
+    transform: translateX(20px);
+}
+
+.cookie-banner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+.cookie-banner-actions .btn-arcade {
+    margin: 0;
 }
 
 @media (max-width: 980px) {
@@ -5795,6 +7599,28 @@ fieldset.field legend {
     .manager-list .btn-arcade,
     .dictionary-list .btn-arcade {
         margin-left: 0;
+    }
+    .modal-backdrop {
+        padding: 0.75rem;
+    }
+    .legal-modal {
+        border-radius: 20px;
+    }
+    .cookie-banner {
+        left: 0.6rem;
+        right: 0.6rem;
+        bottom: 0.6rem;
+        padding: 1rem;
+        border-radius: 18px;
+    }
+    .cookie-toggle-label {
+        align-items: flex-start;
+    }
+    .cookie-banner-actions {
+        flex-direction: column;
+    }
+    .cookie-banner-actions .btn-arcade {
+        width: 100%;
     }
 }
 
@@ -6046,6 +7872,7 @@ services:
       COMPOSER_ALLOW_SUPERUSER: "1"
       DATABASE_URL: "postgresql://app:local_dev_password@database:5432/game_catalog?serverVersion=16&charset=utf8"
       MAILER_DSN: "smtp://mailpit:1025"
+      S3_ENDPOINT: "http://s3:8333"
       DEFAULT_URI: "http://localhost:${HTTP_PORT:-8080}"
     depends_on:
       database:
@@ -6066,6 +7893,14 @@ services:
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8026}:8025"
 
+  # S3-compatible storage of screenshots and videos
+  s3:
+    image: chrislusf/seaweedfs:4.60
+    command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json
+    volumes:
+      - s3_data:/data
+      - ./docker/s3/s3.json:/etc/seaweedfs/s3.json:ro
+
   database:
     image: postgres:16-alpine
     environment:
@@ -6085,6 +7920,7 @@ services:
 
 volumes:
   database_data:
+  s3_data:
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'composer.json')"
 cat > 'composer.json' <<'__KONIEC_PLIKU__'
@@ -6099,6 +7935,7 @@ cat > 'composer.json' <<'__KONIEC_PLIKU__'
         "php": ">=8.4",
         "ext-ctype": "*",
         "ext-iconv": "*",
+        "async-aws/s3": "^3.5",
         "doctrine/doctrine-bundle": "^3.4",
         "doctrine/doctrine-migrations-bundle": "^4.0",
         "doctrine/orm": "^3.8",
@@ -6216,8 +8053,147 @@ cat > 'composer.lock' <<'__KONIEC_PLIKU__'
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "09651958b772b155d068e530ac3da032",
+    "content-hash": "746bb0f9f4292fe67b9ca357110176ce",
     "packages": [
+        {
+            "name": "async-aws/core",
+            "version": "1.30.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/async-aws/core.git",
+                "reference": "dc0c26832e44db34466dd68d450293d573e732d1"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/async-aws/core/zipball/dc0c26832e44db34466dd68d450293d573e732d1",
+                "reference": "dc0c26832e44db34466dd68d450293d573e732d1",
+                "shasum": ""
+            },
+            "require": {
+                "ext-hash": "*",
+                "ext-simplexml": "*",
+                "php": "^8.2",
+                "psr/cache": "^1.0 || ^2.0 || ^3.0",
+                "psr/log": "^1.0 || ^2.0 || ^3.0",
+                "symfony/deprecation-contracts": "^2.1 || ^3.0",
+                "symfony/http-client": "^4.4.16 || ^5.1.7 || ^6.0 || ^7.0 || ^8.0",
+                "symfony/http-client-contracts": "^1.1.8 || ^2.0 || ^3.0",
+                "symfony/service-contracts": "^1.0 || ^2.0 || ^3.0"
+            },
+            "conflict": {
+                "async-aws/s3": "<1.1",
+                "symfony/http-client": "5.2.0"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^11.5.42",
+                "symfony/error-handler": "^7.3.2 || ^8.0",
+                "symfony/phpunit-bridge": "^7.3.2 || ^8.0"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "1.30-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "AsyncAws\\Core\\": "src"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "Core package to integrate with AWS. This is a lightweight AWS SDK provider by AsyncAws.",
+            "keywords": [
+                "amazon",
+                "async-aws",
+                "aws",
+                "sdk",
+                "sts"
+            ],
+            "support": {
+                "source": "https://github.com/async-aws/core/tree/1.30.0"
+            },
+            "funding": [
+                {
+                    "url": "https://github.com/jderusse",
+                    "type": "github"
+                },
+                {
+                    "url": "https://github.com/nyholm",
+                    "type": "github"
+                }
+            ],
+            "time": "2026-09-09T11:10:02+00:00",
+            "published-time": "2026-09-09T11:13:13+00:00"
+        },
+        {
+            "name": "async-aws/s3",
+            "version": "3.5.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/async-aws/s3.git",
+                "reference": "43b1f00d16f2c5c05b37337ccdc2aa1b1a24a18a"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/async-aws/s3/zipball/43b1f00d16f2c5c05b37337ccdc2aa1b1a24a18a",
+                "reference": "43b1f00d16f2c5c05b37337ccdc2aa1b1a24a18a",
+                "shasum": ""
+            },
+            "require": {
+                "async-aws/core": "^1.22",
+                "ext-dom": "*",
+                "ext-filter": "*",
+                "ext-hash": "*",
+                "ext-simplexml": "*",
+                "php": "^8.2"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^11.5.42",
+                "symfony/error-handler": "^7.3.2 || ^8.0",
+                "symfony/phpunit-bridge": "^7.3.2 || ^8.0"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "3.5-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "AsyncAws\\S3\\": "src"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "S3 client, part of the AWS SDK provided by AsyncAws.",
+            "keywords": [
+                "amazon",
+                "async-aws",
+                "aws",
+                "s3",
+                "sdk"
+            ],
+            "support": {
+                "source": "https://github.com/async-aws/s3/tree/3.5.0"
+            },
+            "funding": [
+                {
+                    "url": "https://github.com/jderusse",
+                    "type": "github"
+                },
+                {
+                    "url": "https://github.com/nyholm",
+                    "type": "github"
+                }
+            ],
+            "time": "2026-09-09T11:10:02+00:00",
+            "published-time": "2026-09-09T11:13:04+00:00"
+        },
         {
             "name": "composer/semver",
             "version": "3.6.2",
@@ -21487,9 +23463,15 @@ cat > 'config/packages/csrf_protection.yaml' <<'__KONIEC_PLIKU__'
 framework:
     csrf_protection:
         stateless_token_ids:
+            - activate
             - authenticate
+            - game_comment
+            - game_rating
+            - game_report
             - logout
             - newsletter
+            - register
+            - settings
             - switch_user
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'config/packages/debug.yaml')"
@@ -21540,6 +23522,18 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Newsletter/Domain/Entity'
                 prefix: 'App\Newsletter\Domain\Entity'
                 alias: Newsletter
+            Legal:
+                is_bundle: false
+                type: attribute
+                dir: '%kernel.project_dir%/src/Legal/Domain/Entity'
+                prefix: 'App\Legal\Domain\Entity'
+                alias: Legal
+            Settings:
+                is_bundle: false
+                type: attribute
+                dir: '%kernel.project_dir%/src/Settings/Domain/Entity'
+                prefix: 'App\Settings\Domain\Entity'
+                alias: Settings
 
 when@test:
     doctrine:
@@ -21613,6 +23607,7 @@ messenger:
         command.bus:
             middleware:
                 - validation
+                - App\Shared\Infrastructure\Messenger\ValidateMessageMiddleware
                 - doctrine_transaction
             unwrap_exceptions: true
         query.bus:
@@ -21715,6 +23710,22 @@ rate_limiter:
         policy: sliding_window
         limit: 5
         interval: '15 minutes'
+    registration:
+        policy: sliding_window
+        limit: 5
+        interval: '15 minutes'
+    game_rating:
+        policy: sliding_window
+        limit: 10
+        interval: '15 minutes'
+    game_comment:
+        policy: sliding_window
+        limit: 10
+        interval: '15 minutes'
+    game_report:
+        policy: sliding_window
+        limit: 5
+        interval: '15 minutes'
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'config/packages/react.yaml')"
 cat > 'config/packages/react.yaml' <<'__KONIEC_PLIKU__'
@@ -21755,6 +23766,7 @@ security:
             lazy: true
             provider: users
             user_checker_on_refresh: true
+            user_checker: App\Auth\Infrastructure\Security\UserChecker
             entry_point: App\Auth\Infrastructure\Security\EntryPoint
             form_login:
                 login_path: app_login
@@ -21778,6 +23790,9 @@ security:
     access_control:
         - { path: ^/admin, roles: ROLE_ADMIN }
         - { path: ^/panel, roles: ROLE_USER }
+        - { path: '^/gry/[a-z0-9-]+/ocena$', roles: ROLE_USER }
+        - { path: '^/gry/[a-z0-9-]+/komentarze$', roles: ROLE_USER }
+        - { path: '^/gry/[a-z0-9-]+/komentarze/[^/]+/usun$', roles: ROLE_USER }
 
 when@test:
     security:
@@ -21908,6 +23923,48 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+    AsyncAws\S3\S3Client:
+        arguments:
+            $configuration:
+                endpoint: '%env(S3_ENDPOINT)%'
+                accessKeyId: '%env(S3_ACCESS_KEY)%'
+                accessKeySecret: '%env(S3_SECRET_KEY)%'
+                region: us-east-1
+                pathStyleEndpoint: 'true'
+
+when@test:
+    services:
+        App\Tests\Support\InMemoryMediaStorage: ~
+        App\Catalog\Game\Application\Port\MediaStorageInterface: '@App\Tests\Support\InMemoryMediaStorage'
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'content/blog/jak-powstaje-katalog.md')"
+cat > 'content/blog/jak-powstaje-katalog.md' <<'__KONIEC_PLIKU__'
+---
+title: Jak powstaje katalog gier
+date: 2026-12-20
+excerpt: Krótko o tym, skąd biorą się opisy i okładki w katalogu Poziom Jeden.
+---
+
+Katalog gier zbiera produkcje członków grupy Poziom Jeden. Każda gra ma własną stronę, okładkę, listę typów i odnośnik do sklepu.
+
+Dodawanie gier odbywa się z panelu twórcy. Wystarczy zalogować się, uzupełnić formularz i przesłać okładkę w formacie PNG, JPEG, WebP albo SVG.
+
+Dziękujemy wszystkim, którzy pomagają rozwijać katalog i zgłaszają poprawki.
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'content/blog/pierwszy-wpis.md')"
+cat > 'content/blog/pierwszy-wpis.md' <<'__KONIEC_PLIKU__'
+---
+title: Pierwszy wpis na blogu Poziom Jeden
+date: 2027-01-01
+excerpt: Krótkie powitanie i wyjaśnienie, co będzie pojawiać się w tym miejscu.
+---
+
+To jest pierwszy artykuł bloga Poziom Jeden. Każdy wpis to jeden plik w katalogu `content/blog/`, więc dodanie tekstu nie wymaga zmian w bazie danych ani w kodzie.
+
+W tym miejscu będziemy opisywać postępy prac nad grami, pokazywać kulisy produkcji i dzielić się przemyśleniami o polskim gamedevie.
+
+Jeśli masz pomysł na temat albo chcesz napisać gościnny tekst, odezwij się do nas przez Discorda lub formularz kontaktowy.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'docker/nginx/default.conf')"
 cat > 'docker/nginx/default.conf' <<'__KONIEC_PLIKU__'
@@ -21918,7 +23975,7 @@ server {
     root /app/public;
     index index.php;
 
-    client_max_body_size 20M;
+    client_max_body_size 130M;
 
     gzip on;
     gzip_types text/plain text/css application/javascript application/json image/svg+xml;
@@ -21932,6 +23989,19 @@ server {
         add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; sandbox";
         add_header X-Content-Type-Options nosniff;
         try_files $uri =404;
+    }
+
+    # Screenshots and videos come from the object storage; anonymous users can only read.
+    location ^~ /media/ {
+        limit_except GET {
+            deny all;
+        }
+        resolver 127.0.0.11 valid=10s ipv6=off;
+        set $s3 s3:8333;
+        rewrite ^/media/(.*)$ /game-media/$1 break;
+        proxy_pass http://$s3;
+        proxy_set_header Authorization "";
+        add_header X-Content-Type-Options nosniff;
     }
 
     location ~ ^/index\.php(/|$) {
@@ -22015,7 +24085,7 @@ cat > 'docker/php/php.ini' <<'__KONIEC_PLIKU__'
 memory_limit = 512M
 max_execution_time = 60
 upload_max_filesize = 20M
-post_max_size = 20M
+post_max_size = 130M
 date.timezone = Europe/Warsaw
 expose_php = 0
 
@@ -22034,6 +24104,19 @@ pm.start_servers = 2
 pm.min_spare_servers = 2
 pm.max_spare_servers = 4
 catch_workers_output = yes
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'docker/s3/s3.json')"
+cat > 'docker/s3/s3.json' <<'__KONIEC_PLIKU__'
+{
+  "identities": [
+    {
+      "name": "app",
+      "credentials": [{ "accessKey": "local_dev_key", "secretKey": "local_dev_secret" }],
+      "actions": ["Admin", "Read", "Write", "List"]
+    },
+    { "name": "anonymous", "actions": ["Read:game-media"] }
+  ]
+}
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'importmap.php')"
 cat > 'importmap.php' <<'__KONIEC_PLIKU__'
@@ -22279,6 +24362,410 @@ final class Version20261231160051 extends AbstractMigration
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'migrations/Version20270101100000.php')"
+cat > 'migrations/Version20270101100000.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Migrations;
+
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\AbstractMigration;
+
+final class Version20270101100000 extends AbstractMigration
+{
+    public function getDescription(): string
+    {
+        return 'Pola aktywacji konta użytkownika';
+    }
+
+    public function up(Schema $schema): void
+    {
+        $this->addSql('ALTER TABLE users ADD activation_token VARCHAR(64) DEFAULT NULL');
+        $this->addSql('ALTER TABLE users ADD activated_at TIMESTAMP(0) WITHOUT TIME ZONE DEFAULT NULL');
+        $this->addSql('CREATE UNIQUE INDEX UNIQ_1483A5E9B1B4826B ON users (activation_token)');
+        $this->addSql('UPDATE users SET activated_at = CURRENT_TIMESTAMP WHERE activated_at IS NULL');
+    }
+
+    public function down(Schema $schema): void
+    {
+        $this->addSql('DROP INDEX UNIQ_1483A5E9B1B4826B');
+        $this->addSql('ALTER TABLE users DROP activation_token');
+        $this->addSql('ALTER TABLE users DROP activated_at');
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'migrations/Version20270101100100.php')"
+cat > 'migrations/Version20270101100100.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Migrations;
+
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\AbstractMigration;
+
+final class Version20270101100100 extends AbstractMigration
+{
+    public function getDescription(): string
+    {
+        return 'Tabela dokumentów prawnych z początkową treścią lorem ipsum';
+    }
+
+    public function up(Schema $schema): void
+    {
+        $this->addSql(<<<'SQL'
+            CREATE TABLE legal_documents (
+                id UUID NOT NULL,
+                slug VARCHAR(100) NOT NULL,
+                title VARCHAR(180) NOT NULL,
+                content TEXT NOT NULL,
+                sort_order INT NOT NULL,
+                published BOOLEAN NOT NULL,
+                PRIMARY KEY (id)
+            )
+        SQL);
+        $this->addSql('CREATE UNIQUE INDEX UNIQ_4E794DD9989D9B62 ON legal_documents (slug)');
+
+        $documents = [
+            ['018f0000-0000-7000-8000-000000000001', 'regulamin', 'Regulamin'],
+            ['018f0000-0000-7000-8000-000000000002', 'polityka-prywatnosci', 'Polityka prywatności'],
+            ['018f0000-0000-7000-8000-000000000003', 'polityka-cookies', 'Polityka cookies'],
+        ];
+
+        $position = 1;
+        foreach ($documents as [$id, $slug, $title]) {
+            $content = $title.' — Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'
+                ."\n\nUt enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur."
+                ."\n\nExcepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.";
+
+            $this->addSql(
+                'INSERT INTO legal_documents (id, slug, title, content, sort_order, published) VALUES (?, ?, ?, ?, ?, true)',
+                [$id, $slug, $title, $content, $position],
+            );
+            ++$position;
+        }
+    }
+
+    public function down(Schema $schema): void
+    {
+        $this->addSql('DROP TABLE legal_documents');
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'migrations/Version20270101100200.php')"
+cat > 'migrations/Version20270101100200.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Migrations;
+
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\AbstractMigration;
+
+final class Version20270101100200 extends AbstractMigration
+{
+    public function getDescription(): string
+    {
+        return 'Tabela ustawień serwisu z domyślnym adresem Patronite';
+    }
+
+    public function up(Schema $schema): void
+    {
+        $this->addSql(<<<'SQL'
+            CREATE TABLE settings (
+                id UUID NOT NULL,
+                key VARCHAR(100) NOT NULL,
+                value TEXT NOT NULL,
+                PRIMARY KEY (id)
+            )
+        SQL);
+        $this->addSql('CREATE UNIQUE INDEX UNIQ_E545A0C58A90ABA9 ON settings (key)');
+        $this->addSql("INSERT INTO settings (id, key, value) VALUES ('018f0000-0000-7000-8000-000000000004', 'support.patronite_url', 'https://patronite.pl/')");
+    }
+
+    public function down(Schema $schema): void
+    {
+        $this->addSql('DROP TABLE settings');
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'migrations/Version20270101154607.php')"
+cat > 'migrations/Version20270101154607.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Migrations;
+
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\AbstractMigration;
+
+/**
+ * Auto-generated Migration: Please modify to your needs!
+ */
+final class Version20270101154607 extends AbstractMigration
+{
+    public function getDescription(): string
+    {
+        return 'Tabele ocen, komentarzy i zgłoszeń gier';
+    }
+
+    public function up(Schema $schema): void
+    {
+        // this up() migration is auto-generated, please modify it to your needs
+        $this->addSql(<<<'SQL'
+            CREATE TABLE game_comments (
+                id UUID NOT NULL,
+                content TEXT NOT NULL,
+                created_at TIMESTAMP(0) WITHOUT TIME ZONE NOT NULL,
+                game_id UUID NOT NULL,
+                author_id UUID NOT NULL,
+                PRIMARY KEY (id)
+            )
+        SQL);
+        $this->addSql('CREATE INDEX IDX_F4DA690CE48FD905 ON game_comments (game_id)');
+        $this->addSql('CREATE INDEX IDX_F4DA690CF675F31B ON game_comments (author_id)');
+        $this->addSql(<<<'SQL'
+            CREATE TABLE game_ratings (
+                id UUID NOT NULL,
+                value INT NOT NULL,
+                created_at TIMESTAMP(0) WITHOUT TIME ZONE NOT NULL,
+                game_id UUID NOT NULL,
+                user_id UUID NOT NULL,
+                PRIMARY KEY (id)
+            )
+        SQL);
+        $this->addSql('CREATE UNIQUE INDEX uniq_game_rating_user ON game_ratings (game_id, user_id)');
+        $this->addSql('CREATE INDEX IDX_5B7478E6E48FD905 ON game_ratings (game_id)');
+        $this->addSql('CREATE INDEX IDX_5B7478E6A76ED395 ON game_ratings (user_id)');
+        $this->addSql(<<<'SQL'
+            CREATE TABLE game_reports (
+                id UUID NOT NULL,
+                reason VARCHAR(60) NOT NULL,
+                description TEXT NOT NULL,
+                contact_email VARCHAR(180) NOT NULL,
+                resolved BOOLEAN NOT NULL,
+                created_at TIMESTAMP(0) WITHOUT TIME ZONE NOT NULL,
+                resolved_at TIMESTAMP(0) WITHOUT TIME ZONE DEFAULT NULL,
+                game_id UUID NOT NULL,
+                reporter_id UUID DEFAULT NULL,
+                PRIMARY KEY (id)
+            )
+        SQL);
+        $this->addSql('CREATE INDEX IDX_64DDD86AE48FD905 ON game_reports (game_id)');
+        $this->addSql('CREATE INDEX IDX_64DDD86AE1CFE6F5 ON game_reports (reporter_id)');
+        $this->addSql(<<<'SQL'
+            ALTER TABLE
+                game_comments
+            ADD
+                CONSTRAINT FK_F4DA690CE48FD905 FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE NOT DEFERRABLE
+        SQL);
+        $this->addSql(<<<'SQL'
+            ALTER TABLE
+                game_comments
+            ADD
+                CONSTRAINT FK_F4DA690CF675F31B FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE CASCADE NOT DEFERRABLE
+        SQL);
+        $this->addSql(<<<'SQL'
+            ALTER TABLE
+                game_ratings
+            ADD
+                CONSTRAINT FK_5B7478E6E48FD905 FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE NOT DEFERRABLE
+        SQL);
+        $this->addSql(<<<'SQL'
+            ALTER TABLE
+                game_ratings
+            ADD
+                CONSTRAINT FK_5B7478E6A76ED395 FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE NOT DEFERRABLE
+        SQL);
+        $this->addSql(<<<'SQL'
+            ALTER TABLE
+                game_reports
+            ADD
+                CONSTRAINT FK_64DDD86AE48FD905 FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE NOT DEFERRABLE
+        SQL);
+        $this->addSql(<<<'SQL'
+            ALTER TABLE
+                game_reports
+            ADD
+                CONSTRAINT FK_64DDD86AE1CFE6F5 FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE
+            SET
+                NULL NOT DEFERRABLE
+        SQL);
+    }
+
+    public function down(Schema $schema): void
+    {
+        // this down() migration is auto-generated, please modify it to your needs
+        $this->addSql('ALTER TABLE game_comments DROP CONSTRAINT FK_F4DA690CE48FD905');
+        $this->addSql('ALTER TABLE game_comments DROP CONSTRAINT FK_F4DA690CF675F31B');
+        $this->addSql('ALTER TABLE game_ratings DROP CONSTRAINT FK_5B7478E6E48FD905');
+        $this->addSql('ALTER TABLE game_ratings DROP CONSTRAINT FK_5B7478E6A76ED395');
+        $this->addSql('ALTER TABLE game_reports DROP CONSTRAINT FK_64DDD86AE48FD905');
+        $this->addSql('ALTER TABLE game_reports DROP CONSTRAINT FK_64DDD86AE1CFE6F5');
+        $this->addSql('DROP TABLE game_comments');
+        $this->addSql('DROP TABLE game_ratings');
+        $this->addSql('DROP TABLE game_reports');
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'migrations/Version20270101154608.php')"
+cat > 'migrations/Version20270101154608.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Migrations;
+
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\AbstractMigration;
+
+final class Version20270101154608 extends AbstractMigration
+{
+    public function getDescription(): string
+    {
+        return 'Długi regulamin serwisu z sekcjami wymagającymi przewijania';
+    }
+
+    public function up(Schema $schema): void
+    {
+        $paragraphs = [
+            'Regulamin serwisu Poziom Jeden określa zasady korzystania z katalogu gier, bloga, newslettera oraz kont użytkowników. Korzystanie z serwisu oznacza akceptację niniejszego regulaminu w wersji opublikowanej w dniu wejścia na stronę.',
+            'Serwis Poziom Jeden jest prowadzony przez grupę twórców gier niezależnych. Katalog prezentuje informacje o grach, w tym tytuł, okładkę, opis, twórcę, datę premiery, typy, tagi oraz opcjonalny odnośnik do sklepu. Dane w katalogu mogą pochodzić od twórców gier oraz z publicznie dostępnych źródeł.',
+            'Korzystanie z katalogu, bloga i publicznych stron serwisu nie wymaga zakładania konta. Założenie konta jest dobrowolne i służy zarządzaniu własnymi grami w panelu twórcy, dodawaniu komentarzy oraz ocenianiu gier. Konto może prowadzić wyłącznie osoba, która ukończyła 16 lat lub posiada zgodę opiekuna prawnego.',
+            'Rejestracja konta wymaga podania adresu e-mail i ustawienia hasła oraz aktywacji konta odnośnikiem przesłanym w wiadomości e-mail. Użytkownik zobowiązuje się podać prawdziwy adres e-mail i chronić hasło. O wszelkich podejrzeniach nieuprawnionego dostępu do konta należy poinformować zespół przez adres supportu.',
+            'Twórca gry może dodawać i aktualizować wyłącznie gry, do których posiada prawa lub odpowiednie upoważnienie. Dodając okładkę, opis, tagi i odnośnik do sklepu, twórca zapewnia, że treści te nie naruszają praw osób trzecich, nie zawierają wirusów ani niedozwolonych skryptów i są zgodne z prawem.',
+            'Zabronione jest publikowanie treści obraźliwych, dyskryminujących, nawołujących do przemocy, pornograficznych, oszukańczych oraz naruszających prawo. Zabronione jest również podszywanie się pod inne osoby, twórców lub wydawców gier, a także manipulowanie ocenami, komentarzami i statystykami serwisu.',
+            'Zalogowany użytkownik może oceniać gry w skali od 1 do 5 gwiazdek. Jedna ocena użytkownika na grę jest zapisywana i może być zmieniona w każdej chwili. Średnia ocena jest wyliczana z aktualnych ocen wszystkich użytkowników i ma charakter informacyjny, a redakcja nie gwarantuje jej bezstronności.',
+            'Zalogowany użytkownik może dodawać komentarze do gier oraz usuwać własne komentarze. Administrator może usunąć każdy komentarz naruszający regulamin lub prawo. Komentarze nie mogą zawierać danych osobowych osób trzecich, linków do szkodliwych stron ani treści reklamowych niezwiązanych z grą.',
+            'Każdy użytkownik, zarówno gość, jak i osoba zalogowana, może wysłać zgłoszenie dotyczące gry, wybierając powód, opisując problem i podając adres e-mail do kontaktu. Zgłoszenie trafia do bazy serwisu i wiadomości e-mail do supportu. Zespół może poprosić o dodatkowe informacje, jeżeli opis jest niepełny.',
+            'Treści przesyłane przez użytkowników, w tym opisy gier, komentarze, zgłoszenia i wiadomości, są przechowywane w sposób zgodny z polityką prywatności. Użytkownik udziela serwisowi niewyłącznej, nieodpłatnej licencji na wyświetlanie przesłanych treści w serwisie w zakresie potrzebnym do świadczenia usługi.',
+            'Serwis może zawierać odnośniki do zewnętrznych sklepów i stron twórców. Poziom Jeden nie odpowiada za dostępność, ceny, regulaminy ani treść zewnętrznych stron. Zakup gry odbywa się bezpośrednio u jej wydawcy lub w sklepie wskazanym przez twórcę, na zasadach określonych przez ten sklep.',
+            'Administrator może czasowo ograniczyć dostęp do serwisu, usunąć treść lub zablokować konto w przypadku naruszenia regulaminu, zagrożenia bezpieczeństwa, obowiązku prawnego albo prac technicznych. W miarę możliwości użytkownik otrzymuje informację o podjętej decyzji drogą e-mailową.',
+            'Użytkownik może w każdej chwili zażądać usunięcia konta lub sprostowania swoich danych, kontaktując się przez adres supportu. Usunięcie konta nie wpływa na wcześniej opublikowane treści anonimowe ani na zgłoszenia przekazane do supportu, które mogą być przechowywane przez okres niezbędny do obsługi sprawy.',
+            'Regulamin może być zmieniany w przypadku zmiany funkcji serwisu, przepisów prawa lub zasad bezpieczeństwa. Nowa wersja jest publikowana w serwisie z datą wejścia w życie. Dalsze korzystanie z serwisu po opublikowaniu zmiany oznacza akceptację nowego brzmienia regulaminu. W sprawach nieuregulowanych zastosowanie mają przepisy prawa polskiego.',
+        ];
+
+        $this->addSql(
+            "UPDATE legal_documents SET content = ? WHERE slug = 'regulamin' AND content LIKE 'Regulamin — Lorem ipsum%'",
+            [implode("\n\n", $paragraphs)],
+        );
+    }
+
+    public function down(Schema $schema): void
+    {
+        $content = 'Regulamin — Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'
+            ."\n\nUt enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur."
+            ."\n\nExcepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.";
+
+        $this->addSql("UPDATE legal_documents SET content = ? WHERE slug = 'regulamin'", [$content]);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'migrations/Version20270101170000.php')"
+cat > 'migrations/Version20270101170000.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Migrations;
+
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\AbstractMigration;
+
+final class Version20270101170000 extends AbstractMigration
+{
+    public function getDescription(): string
+    {
+        return 'Termin ważności odnośnika aktywacyjnego';
+    }
+
+    public function up(Schema $schema): void
+    {
+        $this->addSql('ALTER TABLE users ADD activation_expires_at TIMESTAMP(0) WITHOUT TIME ZONE DEFAULT NULL');
+        // Links that were already sent get a full day.
+        $this->addSql("UPDATE users SET activation_expires_at = CURRENT_TIMESTAMP + INTERVAL '24 hours' WHERE activation_token IS NOT NULL");
+    }
+
+    public function down(Schema $schema): void
+    {
+        $this->addSql('ALTER TABLE users DROP activation_expires_at');
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'migrations/Version20270101180000.php')"
+cat > 'migrations/Version20270101180000.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Migrations;
+
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\AbstractMigration;
+
+final class Version20270101180000 extends AbstractMigration
+{
+    public function getDescription(): string
+    {
+        return 'Nazwy typów gier w słowniku oraz screeny i wideo gier';
+    }
+
+    public function up(Schema $schema): void
+    {
+        $this->addSql('ALTER TABLE dictionary_entries ADD label VARCHAR(60) DEFAULT NULL');
+        $labels = ['action' => 'Akcja', 'metroidvania' => 'Metroidvania', 'platformer' => 'Platformówka', 'roguelike' => 'Roguelike', 'rpg' => 'RPG', 'simulation' => 'Symulacja', 'strategy' => 'Strategia'];
+        foreach ($labels as $value => $label) {
+            $this->addSql('UPDATE dictionary_entries SET label = ? WHERE key = ? AND value = ?', [$label, 'type', $value]);
+        }
+
+        $this->addSql('CREATE TABLE game_media (id UUID NOT NULL, path VARCHAR(255) NOT NULL, type VARCHAR(10) NOT NULL, game_id UUID NOT NULL, PRIMARY KEY (id))');
+        $this->addSql('CREATE INDEX IDX_581FD883E48FD905 ON game_media (game_id)');
+        $this->addSql('ALTER TABLE game_media ADD CONSTRAINT FK_581FD883E48FD905 FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE NOT DEFERRABLE');
+    }
+
+    public function down(Schema $schema): void
+    {
+        $this->addSql('DROP TABLE game_media');
+        $this->addSql('ALTER TABLE dictionary_entries DROP label');
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'migrations/Version20270101190000.php')"
+cat > 'migrations/Version20270101190000.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Migrations;
+
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\AbstractMigration;
+
+final class Version20270101190000 extends AbstractMigration
+{
+    public function getDescription(): string
+    {
+        return 'Akceptacje regulaminu przez użytkowników';
+    }
+
+    public function up(Schema $schema): void
+    {
+        $this->addSql('CREATE TABLE terms_acceptances (id UUID NOT NULL, document_slug VARCHAR(100) NOT NULL, document_title VARCHAR(180) NOT NULL, document_content TEXT NOT NULL, accepted_at TIMESTAMP(0) WITHOUT TIME ZONE NOT NULL, user_id UUID NOT NULL, PRIMARY KEY (id))');
+        $this->addSql('CREATE INDEX IDX_8F6F67F1A76ED395 ON terms_acceptances (user_id)');
+        $this->addSql('ALTER TABLE terms_acceptances ADD CONSTRAINT FK_8F6F67F1A76ED395 FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE NOT DEFERRABLE');
+    }
+
+    public function down(Schema $schema): void
+    {
+        $this->addSql('DROP TABLE terms_acceptances');
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/changes/archive/.gitkeep')"
 base64 -d > 'openspec/changes/archive/.gitkeep' <<'__KONIEC_PLIKU__'
 __KONIEC_PLIKU__
@@ -22321,17 +24808,26 @@ context: |
   - CQRS na Symfony Messenger: szyna command.bus (middleware validation i doctrine_transaction) dla zmian stanu oraz
     query.bus dla odczytów; te same komendy, zapytania i handlery obsługują front, panel twórcy, autorski panel admina
     (/admin) oraz komendy CLI.
-  - Użytkownicy: encja User zawiera wyłącznie id, email, hash hasła i roles (implementuje UserInterface oraz
-    PasswordAuthenticatedUserInterface), bez danych osobowych. Relacja jeden użytkownik — wiele gier (Game.owner).
-    Typy gier przechowywane są jako kolekcja wartości `types` (np. action, strategy), których dozwolone wartości
-    pochodzą ze słownika klucz–wartość (DictionaryEntry: id, key, value) dla klucza `key = 'type'`.
-  - Integracje i RODO: statystyki serwera Discord pobierane po stronie serwera (HttpClient + cache + timeout, bez
-    zmyślonych liczb przy awarii), prawdziwy formularz kontaktowy przez Symfony Mailer (synchronicznie, CSRF,
-    honeypot), pełne treści Regulaminu / Prywatności / Cookies bez tekstów zastępczych, baner cookies z localStorage
-    (`cookieConsent`: `all` lub `rejected`) i Google Analytics ładowanym tylko po zgodzie `all` i przy poprawnym ID
-    GA z konfiguracji (nigdy G-XXXXXXXXXX).
+  - Użytkownicy: encja User zawiera id, email, hash hasła, roles, activationToken i activatedAt (implementuje
+    UserInterface oraz PasswordAuthenticatedUserInterface), bez danych osobowych. Rejestracja zbiera wyłącznie
+    e-mail i hasło, a konto wymaga aktywacji odnośnikiem z wiadomości. Relacja jeden użytkownik — wiele gier
+    (Game.owner). Typy gier przechowywane są jako kolekcja wartości `types` (np. action, strategy), których
+    dozwolone wartości pochodzą ze słownika klucz–wartość (DictionaryEntry: id, key, value) dla klucza `key = 'type'`.
+  - Dokumenty prawne i blog: Regulamin, Polityka prywatności i Polityka cookies są w tabeli `legal_documents`
+    i mają na razie treść lorem ipsum do uzupełnienia. Wpisy bloga leżą w `content/blog/*.md`. Stopka pokazuje
+    dokumenty z bazy, link Patronite z ustawień i dyskretny odnośnik do bloga. Kliknięcie dokumentu w stopce,
+    przy rejestracji lub w banerze cookies otwiera popup z tytułem i akapitami; trasa `/dokumenty/{slug}`
+    zostaje jako bezpośredni odnośnik.
+  - Integracje i analityka: statystyki serwera Discord pobierane po stronie serwera (HttpClient + cache + timeout,
+    bez zmyślonych liczb przy awarii), formularz kontaktowy przez Symfony Mailer (synchronicznie, CSRF, honeypot).
+    Administrator ustawia w `/admin` identyfikatory GA4, GTM, Meta Pixel, Hotjar, Clarity, weryfikację Google
+    i adres Patronite. Serwis pokazuje baner zgód cookies z przełącznikami kategorii (niezbędne, analityczne,
+    marketingowe), zapisuje wybór w `localStorage` i pozwala go zmienić z stopki. Skrypty analityczne i marketingowe
+    ładuje React dopiero po zgodzie użytkownika; Twig wstawia wyłącznie bezpieczny znacznik weryfikacji Google.
+  - Screeny i wideo gier: magazyn zgodny z S3 (usługa `s3` w compose.yaml, SeaweedFS), pliki pod `/media/`.
+    Nazwy typów gier są w słowniku (`DictionaryEntry.label`). Reguły wymagające bazy są w walidatorach obok handlerów.
   - Baza danych: PostgreSQL 16 (baza dev `game_catalog`, baza testowa `game_catalog_test` przez dbname_suffix `_test`).
-  - Uruchamianie lokalne: wyłącznie Docker Compose (`compose.yaml` z usługami `php`, `nginx`, `database`, `mailpit`),
+  - Uruchamianie lokalne: wyłącznie Docker Compose (`compose.yaml` z usługami `php`, `nginx`, `database`, `mailpit`, `s3`),
     dodatkowo wygodne komendy w `Makefile` (`make up`, `make test`, `make fixtures` itd.).
     Wszystkie komendy PHP, Composer i bin/console uruchamiaj w kontenerze `php` (na hoście może być inna wersja PHP).
   - Instalacja od zera: samodzielny skrypt `install.sh` tworzy cały aktualny projekt z pustego katalogu.
@@ -22366,17 +24862,17 @@ Zdolność określa podział kodu na moduły Catalog, Auth i Shared, ich warstwy
 
 ### Requirement: Podział kodu na warstwy i kierunek zależności
 
-Kod SHALL być podzielony na moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth`, `src/Newsletter` i `src/Shared` (szyny CQRS), a każdy moduł na potrzebne mu warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. Domain MUST NOT zależeć od innych warstw ani HTTP, Application od Infrastructure, Presentation ani HTTP, Auth od Catalog, Dictionary od Game, Newsletter od Auth i Catalog, a Shared od Auth, Catalog i Newsletter.
+Kod SHALL dzielić się na moduły `src/Auth`, `src/Blog`, `src/Catalog/{Game,Dictionary}`, `src/Legal`, `src/Newsletter`, `src/Settings` i `src/Shared` oraz warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. Domain MUST NOT zależeć od innych warstw ani HTTP, Application od Infrastructure, Presentation ani HTTP. `Game` może zależeć od `Auth` i `Dictionary`; pozostałe moduły biznesowe nie zależą od siebie, a `Shared` nie zależy od modułów biznesowych.
 
 #### Scenario: Test statyczny zależności warstw i modułów
 
 - **WHEN** uruchomiony zostanie test `tests/Architecture/LayerDependenciesTest.php` skanujący klauzule `use`
-- **THEN** warstwy `Domain` i `Application` każdego modułu nie odwołują się do warstw zewnętrznych ani do `HttpFoundation` i `HttpKernel`, `Auth` nie odwołuje się do `App\Catalog`, `Newsletter` do `App\Auth` i `App\Catalog`, a `Shared` do `App\Auth`, `App\Catalog` i `App\Newsletter`.
+- **THEN** warstwy `Domain` i `Application` każdego modułu nie odwołują się do warstw zewnętrznych ani do `HttpFoundation` i `HttpKernel`, a moduły biznesowe nie odwołują się do zabronionych modułów.
 
 #### Scenario: Kod źródłowy leży w modułach
 
 - **WHEN** sprawdzona zostanie zawartość katalogu `src/`
-- **THEN** jedynymi katalogami są `Auth`, `Catalog`, `Newsletter` i `Shared`, moduł `Catalog` zawiera tylko `Game` i `Dictionary`, a encje mają przestrzenie nazw `App\Catalog\Game\Domain\Entity`, `App\Catalog\Dictionary\Domain\Entity` i `App\Auth\Domain\Entity`.
+- **THEN** jedynymi katalogami są `Auth`, `Blog`, `Catalog`, `Legal`, `Newsletter`, `Settings` i `Shared`, moduł `Catalog` zawiera tylko `Game` i `Dictionary`, a encje mają przestrzenie nazw odpowiednie dla swoich modułów.
 
 ### Requirement: Szyna command.bus z walidacją i transakcją
 
@@ -22429,6 +24925,120 @@ System SHALL udostępniać w `src/Catalog/Game/Presentation/Command` i `src/Cata
 
 - **WHEN** wykonane zostaną `app:games:list` oraz `app:dictionary:list` z opcją klucza `type`
 - **THEN** obie komendy kończą się kodem `0` i wypisują tabele zawierające m.in. tytuły gier lub wartości `action` i `roguelike`.
+
+### Requirement: Walidatory obok handlerów
+
+Szyna `command.bus` SHALL uruchamiać walidatory komunikatu po middleware `validation`, a przed handlerem. Odrzucony komunikat MUST kończyć się `ValidationFailedException`, a handler nie jest wywoływany.
+
+#### Scenario: Powtórzona wartość słownika
+
+- **WHEN** komenda doda istniejącą wartość słownika
+- **THEN** walidator odrzuca komendę i nic nie jest zapisywane.
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'openspec/specs/blog/spec.md')"
+cat > 'openspec/specs/blog/spec.md' <<'__KONIEC_PLIKU__'
+## Purpose
+
+Zdolność opisuje bloga z artykułami przechowywanymi jako osobne pliki Markdown w katalogu `content/blog`, strony listy i pojedynczego wpisu oraz dyskretny odnośnik do bloga w stopce.
+
+## Requirements
+
+### Requirement: Artykuły bloga jako pliki Markdown
+
+System SHALL czytać artykuły z plików `content/blog/*.md`, gdzie slug pochodzi z nazwy pliku i pasuje do wzorca `^[a-z0-9]+(?:-[a-z0-9]+)*$`. Każdy plik SHALL mieć nagłówek YAML front matter z wymaganym `title` oraz opcjonalnymi `date` i `excerpt`; treść SHALL dzielić się na akapity po pustych liniach. Pliki bez tytułu, z niepoprawnym nagłówkiem lub złym slugiem MUST być pomijane. Lista SHALL być sortowana od najnowszego wpisu, a przy równej dacie po tytule.
+
+#### Scenario: Lista artykułów z katalogu
+
+- **WHEN** klient otwiera `/blog`
+- **THEN** otrzymuje kod `200`, komponent `Blog` oraz artykuły z `content/blog` z tytułem, zajawką, datą i adresem `/blog/{slug}`.
+
+#### Scenario: Pojedynczy wpis
+
+- **WHEN** klient otwiera `/blog/pierwszy-wpis`
+- **THEN** otrzymuje kod `200`, komponent `BlogPost`, tytuł wpisu i akapity treści.
+
+#### Scenario: Nieznany wpis
+
+- **WHEN** klient otwiera `/blog/nie-ma-takiego-wpisu`
+- **THEN** serwer odpowiada kodem `404`.
+
+#### Scenario: Uszkodzone pliki są pomijane
+
+- **WHEN** w katalogu znajduje się plik bez tytułu, z niepoprawną datą lub błędnym YAML
+- **THEN** repozytorium bloga pomija ten plik i zwraca tylko poprawne artykuły.
+
+### Requirement: Dyskretny odnośnik do bloga w stopce
+
+Props wspólne stron SHALL zawierać `blogUrl` wskazujący `/blog`, a stopka React MUST renderować dyskretny odnośnik do bloga z klasą `footer-secret-link`.
+
+#### Scenario: Link do bloga w stopce
+
+- **WHEN** klient pobiera dowolną stronę serwisu
+- **THEN** props zawierają `blogUrl` równy `/blog`, a komponent `Layout` renderuje odnośnik „Blog” w stopce.
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'openspec/specs/dokumenty-prawne/spec.md')"
+cat > 'openspec/specs/dokumenty-prawne/spec.md' <<'__KONIEC_PLIKU__'
+## Purpose
+
+Zdolność opisuje dokumenty prawne przechowywane w bazie danych, ich publiczne strony pod `/dokumenty/{slug}`, popup otwierany z interfejsu oraz odnośniki do dokumentów w stopce, przy rejestracji i w banerze cookies.
+
+## Requirements
+
+### Requirement: Dokumenty prawne w bazie i ich strony
+
+Encja `LegalDocument` SHALL mapować tabelę `legal_documents` z polami `id` (UUID v7), `slug`, `title`, `content`, `sortOrder` i `published`. Fixtures SHALL zawierać regulamin z co najmniej 12 akapitami oraz krótkie politykę prywatności i politykę cookies. Trasa `GET /dokumenty/{slug}` SHALL renderować komponent `LegalDocument`, a nieznany lub nieopublikowany dokument MUST zwracać `404`.
+
+#### Scenario: Długi regulamin na stronie
+
+- **WHEN** klient otwiera `/dokumenty/regulamin`
+- **THEN** otrzymuje kod `200`, komponent `LegalDocument` i co najmniej 12 akapitów treści regulaminu.
+
+#### Scenario: Dokument z bazy na stronie
+
+- **WHEN** klient otwiera `/dokumenty/polityka-cookies`
+- **THEN** otrzymuje kod `200`, komponent `LegalDocument` i akapity z bazy.
+
+#### Scenario: Nieznany dokument
+
+- **WHEN** klient otwiera `/dokumenty/nie-istnieje`
+- **THEN** serwer odpowiada kodem `404`.
+
+### Requirement: Odnośniki do dokumentów w stopce i przy rejestracji
+
+Props wspólne stron SHALL zawierać `footer.documents` z opublikowanymi dokumentami w kolejności `sortOrder`, obejmujące `slug`, `title`, `url` i `paragraphs`. Stopka i formularz rejestracji SHALL otwierać dokumenty w popupie, a odnośnik `<a href="/dokumenty/{slug}">` zostaje jako działający fallback. Formularz rejestracji SHALL nadal zawierać odnośnik `regulationsUrl` do `/dokumenty/regulamin`.
+
+#### Scenario: Stopka pokazuje dokumenty z bazy
+
+- **WHEN** klient pobiera `/rejestracja` lub `/gry`
+- **THEN** props `footer.documents` zawierają Regulamin, Politykę prywatności i Politykę cookies z adresami `/dokumenty/...` oraz listą akapitów każdego dokumentu.
+
+#### Scenario: Rejestracja linkuje regulamin
+
+- **WHEN** klient otwiera `/rejestracja`
+- **THEN** props `regulationsUrl` wskazują `/dokumenty/regulamin`, a komponent `Register` zawiera odnośnik z tym adresem i atrybutem `href`.
+
+### Requirement: Popup dokumentu prawnego
+
+Kliknięcie dokumentu w stopce, przy rejestracji lub w banerze cookies SHALL otwierać popup z tytułem i akapitami dokumentu bez przeładowania strony. Popup MUST zamykać się przyciskiem „Zamknij”, kliknięciem tła i klawiszem Escape, mieć atrybuty `role="dialog"`, `aria-modal="true"` oraz `aria-labelledby`. Trasa `/dokumenty/{slug}` MUST nadal renderować pełną stronę dokumentu.
+
+#### Scenario: Otwarcie i zamknięcie popupu
+
+- **WHEN** użytkownik kliknie „Regulamin” w stopce, a następnie naciśnie Escape lub kliknie tło popupu
+- **THEN** popup pokazuje tytuł i akapity dokumentu, a po zamknięciu znika bez zmiany adresu strony.
+
+#### Scenario: Dokument jako bezpośrednia strona
+
+- **WHEN** klient otworzy bezpośrednio `/dokumenty/regulamin`
+- **THEN** otrzymuje kod `200`, komponent `LegalDocument` i pełną treść dokumentu.
+
+### Requirement: Przewijanie treści popupu
+
+W popupie dokumentu SHALL przewijać się tylko treść, a nagłówek z przyciskiem zamknięcia pozostaje widoczny. Suwak MUST mieścić się wewnątrz ramki popupu i używać kolorów Poziom Jeden.
+
+#### Scenario: Długi regulamin
+
+- **WHEN** użytkownik przewinie regulamin w popupie
+- **THEN** tytuł i przycisk zamknięcia pozostają na miejscu.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/filtrowanie-i-sortowanie/spec.md')"
 cat > 'openspec/specs/filtrowanie-i-sortowanie/spec.md' <<'__KONIEC_PLIKU__'
@@ -22834,6 +25444,15 @@ Projekt SHALL zawierać testy w `tests/` (w tym `tests/Controller/GameController
 
 - **WHEN** w kontenerze PHP uruchomione zostanie `php bin/phpunit` przy przygotowanej bazie testowej
 - **THEN** wszystkie testy kończą się wynikiem OK bez błędów i bez testów pominiętych (linia podsumowania `OK (N tests, M assertions)` z `N > 5`).
+
+### Requirement: Screeny i wideo gry
+
+Twórca SHALL móc dodać do gry i usunąć z niej screeny (PNG, JPEG, WebP) oraz wideo (MP4, WebM), do 15 MB na plik i 8 plików na grę. Pliki MUST trafiać do magazynu S3, a strona gry SHALL je pokazywać. Usunięcie gry MUST usuwać jej pliki.
+
+#### Scenario: Niedozwolony plik
+
+- **WHEN** twórca wyśle plik SVG jako screen
+- **THEN** serwer odpowiada kodem `422` i nie zapisuje pliku.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/newsletter/spec.md')"
 cat > 'openspec/specs/newsletter/spec.md' <<'__KONIEC_PLIKU__'
@@ -22925,6 +25544,114 @@ Formularze newslettera SHALL wymagać tokenu CSRF, a `POST /newsletter` i `POST 
 - **WHEN** żądanie zapisu ma nagłówek `Host: evil.example`
 - **THEN** odnośnik w wiadomości nadal zaczyna się od `DEFAULT_URI`.
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'openspec/specs/oceny-komentarze-i-zgloszenia/spec.md')"
+cat > 'openspec/specs/oceny-komentarze-i-zgloszenia/spec.md' <<'__KONIEC_PLIKU__'
+# oceny-komentarze-i-zgloszenia Specification
+
+## Purpose
+
+Zdolność opisuje oceny i komentarze zalogowanych użytkowników oraz zgłoszenia gier do supportu i ich obsługę w panelu administratora.
+
+## Requirements
+
+### Requirement: Model ocen, komentarzy i zgłoszeń gier
+
+System SHALL przechowywać oceny w tabeli `game_ratings`, komentarze w `game_comments`, a zgłoszenia w `game_reports`. Encje MUST mieć identyfikatory UUID v7, relację do gry z kaskadowym usunięciem oraz pola wymagane przez funkcje. Ocena SHALL być unikalna dla pary gra i użytkownik.
+
+#### Scenario: Migracja tworzy tabele społeczności
+
+- **WHEN** wykonane zostaną migracje od zera
+- **THEN** w bazie istnieją tabele `game_ratings`, `game_comments` i `game_reports` z kluczami obcymi do `games` i `users`.
+
+#### Scenario: Fixtures zawierają dane społeczności
+
+- **WHEN** załadowane zostaną fixtures
+- **THEN** istnieją przykładowe oceny, komentarze, zgłoszenia oraz potwierdzony i niepotwierdzony subskrybent newslettera.
+
+### Requirement: Oceny gier przez zalogowanych użytkowników
+
+Zalogowany użytkownik SHALL móc dodać lub zmienić ocenę gry w skali 1-5 przez `POST /gry/{slug}/ocena`. Endpoint MUST wymagać `ROLE_USER`, CSRF `game_rating` i limitu żądań. Propsy szczegółów gry SHALL zawierać średnią, liczbę głosów i ocenę użytkownika, a gość MUST widzieć odnośnik do logowania.
+
+#### Scenario: Gość nie może ocenić gry
+
+- **WHEN** gość wyśle żądanie oceny z nagłówkiem `Accept: application/json`
+- **THEN** serwer odpowiada kodem `401`, a liczba ocen się nie zmienia.
+
+#### Scenario: Zalogowany użytkownik zmienia ocenę
+
+- **WHEN** zalogowany użytkownik zapisze ocenę 5 z poprawnym tokenem CSRF
+- **THEN** serwer zapisuje wartość, a `GET /gry/{slug}` pokazuje zaktualizowaną średnią, liczbę głosów i ocenę użytkownika.
+
+#### Scenario: Walidacja, CSRF i limit ocen
+
+- **WHEN** ocena jest poza zakresem, token CSRF jest błędny lub limit zostanie przekroczony
+- **THEN** serwer odpowiada odpowiednio kodem `422`, `403` lub `429`.
+
+### Requirement: Komentarze do gier dla zalogowanych użytkowników
+
+Zalogowany użytkownik SHALL móc dodać komentarz przez `POST /gry/{slug}/komentarze` i usunąć własny przez `POST /gry/{slug}/komentarze/{id}/usun`; administrator MUST móc usunąć każdy komentarz. Endpointy MUST wymagać `ROLE_USER`, CSRF `game_comment`, a dodawanie także limitu żądań. Treść MUST być walidowana i renderowana jako tekst.
+
+#### Scenario: Dodanie komentarza i widoczność
+
+- **WHEN** zalogowany użytkownik wyśle poprawny komentarz z tokenem CSRF
+- **THEN** komentarz trafia do bazy, a `GET /gry/{slug}` zawiera go na liście z autorem i datą.
+
+#### Scenario: Gość widzi zachętę do logowania
+
+- **WHEN** gość otworzy stronę gry
+- **THEN** propsy komentarzy mają pusty token CSRF i adres logowania, a gość nie może wysłać komentarza.
+
+#### Scenario: Ochrona własności i walidacji
+
+- **WHEN** użytkownik usunie cudzy komentarz, wyśle pustą treść lub zbyt długi komentarz
+- **THEN** serwer odpowiada odpowiednio kodem `403` lub `422` i nie zmienia nieuprawnionego komentarza.
+
+### Requirement: Zgłaszanie gier do supportu
+
+Gość i zalogowany użytkownik SHALL móc wysłać zgłoszenie gry przez `POST /gry/{slug}/zgloszenia` z powodem, opisem i e-mailem kontaktowym. Endpoint MUST wymagać CSRF `game_report`, limitu żądań i pola honeypot. Zgłoszenie SHALL trafić do bazy oraz wiadomości e-mail do supportu.
+
+#### Scenario: Zgłoszenie gościa trafia do bazy i maila
+
+- **WHEN** gość wyśle poprawne zgłoszenie z tokenem CSRF
+- **THEN** powstaje rekord `GameReport` bez reportera, a poczta zawiera wiadomość na adres supportu.
+
+#### Scenario: Honeypot i błędne dane
+
+- **WHEN** żądanie wypełni pole `website`, ma błędny e-mail lub błędny token CSRF
+- **THEN** honeypot kończy się sukcesem bez zapisu, a błędne dane zwracają odpowiednio `422` lub `403`.
+
+### Requirement: Obsługa zgłoszeń w panelu administratora
+
+Panel `/admin` SHALL wyświetlać listę zgłoszeń z grą, powodem, opisem, e-mailem i statusem. Administrator MUST móc oznaczyć zgłoszenie jako obsłużone przez `POST /admin/zgloszenia/{id}/obsluz` z CSRF `game_report`; zwykły użytkownik MUST otrzymać `403`.
+
+#### Scenario: Administrator oznacza zgłoszenie jako obsłużone
+
+- **WHEN** administrator wyśle formularz obsługi zgłoszenia z poprawnym tokenem CSRF
+- **THEN** zgłoszenie ma status `resolved`, a `/admin` pokazuje komunikat sukcesu.
+
+#### Scenario: Ochrona panelu zgłoszeń
+
+- **WHEN** zwykły użytkownik lub żądanie z błędnym tokenem próbuje obsłużyć zgłoszenie
+- **THEN** serwer odpowiada kodem `403` i status zgłoszenia się nie zmienia.
+
+### Requirement: Popup zgłoszenia gry
+
+Strona gry SHALL pokazywać czerwony przycisk „Zgłoś problem z grą”. Kliknięcie MUST otworzyć popup z formularzem zgłoszenia. Popup SHALL zamykać się przyciskiem, kliknięciem w tło i klawiszem Escape.
+
+#### Scenario: Otwarcie i zamknięcie popupu
+
+- **WHEN** użytkownik kliknie czerwony przycisk, a potem naciśnie Escape
+- **THEN** popup z formularzem otwiera się, a potem zamyka bez zmiany adresu strony.
+
+### Requirement: Formularze społeczności po zalogowaniu
+
+Zalogowany użytkownik SHALL móc ocenić grę, dodać komentarz i wysłać zgłoszenie po zalogowaniu formularzem. Żądania MUST przechodzić ochronę CSRF. Każda z pięciu gwiazdek SHALL pokazywać swoją cyfrę.
+
+#### Scenario: Ocena po zalogowaniu
+
+- **WHEN** zalogowany użytkownik kliknie gwiazdkę z cyfrą 4
+- **THEN** serwer zapisuje ocenę 4.
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/panel-admina-i-formularze-react/spec.md')"
 cat > 'openspec/specs/panel-admina-i-formularze-react/spec.md' <<'__KONIEC_PLIKU__'
 # panel-admina-i-formularze-react Specification
@@ -22937,7 +25664,7 @@ Zdolność określa działanie panelu twórcy i panelu administratora z formular
 
 ### Requirement: Panel twórcy i panel administratora montujące komponenty React
 
-System SHALL udostępniać stronę `/panel` (dla zalogowanego użytkownika z listą jego gier) oraz `/admin` (dla `ROLE_ADMIN` z listą wszystkich gier i słownikiem typów). Strony te oraz formularze `/panel/gry/nowa` i `/panel/gry/{id}/edycja` SHALL osadzać komponenty React `Panel`, `Admin`, `GamesManager`, `GameForm` i `DictionaryManager` przez `react_component()` w `templates/app.html.twig` z propsami danych początkowych, typów ze słownika i tokenu CSRF.
+System SHALL udostępniać stronę `/panel` (dla zalogowanego użytkownika z listą jego gier) oraz `/admin` (dla `ROLE_ADMIN` z listą wszystkich gier, słownikiem typów i formularzem ustawień analityki). Strony te oraz formularze `/panel/gry/nowa` i `/panel/gry/{id}/edycja` SHALL osadzać komponenty React `Panel`, `Admin`, `GamesManager`, `GameForm`, `DictionaryManager` i `SettingsForm` przez `react_component()` w `templates/app.html.twig` z propsami danych początkowych i tokenu CSRF.
 
 #### Scenario: Panel twórcy pokazuje wyłącznie jego gry w komponencie
 
@@ -22947,7 +25674,7 @@ System SHALL udostępniać stronę `/panel` (dla zalogowanego użytkownika z lis
 #### Scenario: Administrator widzi wszystkie gry w panelu admina
 
 - **WHEN** zalogowany administrator otwiera `/admin`
-- **THEN** strona zwraca `200` z `react-component-value="Admin"`, props `games` zawierają wszystkie 12 gier z fixtures, `isAdmin = true` oraz `entries` ze słownika typów.
+- **THEN** strona zwraca `200` z `react-component-value="Admin"`, props `games` zawierają wszystkie 12 gier z fixtures, `isAdmin = true`, `entries` ze słownika typów oraz `settings` i `settingsCsrfToken`.
 
 #### Scenario: Formularz nowej gry i edycji montuje GameForm
 
@@ -23096,6 +25823,15 @@ Komponent `DictionaryManager.js` SHALL renderować listę wpisów słownika `.di
 
 - **WHEN** żądanie dodania lub usunięcia wpisu słownika ma nieprawidłowy `_csrf_token`
 - **THEN** serwer odpowiada kodem `403` i nie zmienia zawartości tabeli `dictionary_entries`.
+
+### Requirement: Wyszukiwarka tagów i pomoc przy slugu
+
+Formularz gry SHALL podpowiadać tagi z katalogu pasujące do wpisanego tekstu i pozwalać dodać nowy tag. Slug nowej gry SHALL powstawać z tytułu, dopóki użytkownik go nie zmieni. Po wyjściu z pola slug MUST zawierać tylko małe litery, cyfry i myślniki, a adres sklepu bez protokołu SHALL dostać `https://`.
+
+#### Scenario: Adres wpisany w pole slug
+
+- **WHEN** użytkownik wpisze `www.wp.pl` w slug i wyjdzie z pola
+- **THEN** pole zawiera `www-wp-pl`.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/slownik-i-typy-gier/spec.md')"
 cat > 'openspec/specs/slownik-i-typy-gier/spec.md' <<'__KONIEC_PLIKU__'
@@ -23171,17 +25907,26 @@ Administrator (`ROLE_ADMIN`) SHALL widzieć w `/admin` komponent React `Dictiona
 
 ### Requirement: Polskie etykiety typów i mapowanie wartości na nazwy
 
-Interfejs użytkownika (karty, filtry, szczegóły, okruszki) SHALL prezentować dla wartości `types` etykiety z mapy: `action` jako „Akcja”, `strategy` jako „Strategia”, `rpg` jako „RPG”, `roguelike` jako „Roguelike”, `platformer` jako „Platformówka”, `metroidvania` jako „Metroidvania”, `simulation` jako „Symulacja”. Dla innych wartości słownika dodanych przez administratora etykietą SHALL być wartość z wielką pierwszą literą (`ucfirst`).
+Interfejs użytkownika (karty, filtry, szczegóły, okruszki, panel) SHALL prezentować dla wartości `types` nazwę `label` wpisu słownika. Wartość bez nazwy SHALL wyświetlać się z wielką pierwszą literą. Fixtures i migracja SHALL nadawać siedmiu typom startowym polskie nazwy.
 
 #### Scenario: Etykiety znanych typów po polsku
 
-- **WHEN** funkcja etykiet otrzyma `platformer` lub `strategy` albo klient otworzy `/gry?type=platformer`
+- **WHEN** klient otworzy `/gry?type=platformer`
 - **THEN** funkcja zwraca kolejno „Platformówka” i „Strategia”, a karta Celeste na stronie filtra pokazuje `.type-pill` z tekstem „Platformówka”.
 
 #### Scenario: Etykieta dla wartości dodanej przez administratora
 
-- **WHEN** słownik zawiera wartość `survival` nieobecną w domyślnej mapie etykiet
+- **WHEN** słownik zawiera wartość `survival` bez nazwy
 - **THEN** etykieta wyświetlana w interfejsie dla tej wartości ma treść „Survival”.
+
+### Requirement: Nazwa typu w słowniku
+
+Wpis słownika SHALL mieć opcjonalną nazwę `label`, którą administrator wpisuje w `/admin`. Karty, filtry, szczegóły gry, panel i lista słownika MUST pokazywać tę nazwę. Typ bez nazwy SHALL wyświetlać się jako wartość z wielką pierwszą literą.
+
+#### Scenario: Typ z nazwą
+
+- **WHEN** administrator doda typ `survival` z nazwą „Przetrwanie”
+- **THEN** katalog pokazuje „Przetrwanie”.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/srodowisko-docker-i-instalator/spec.md')"
 cat > 'openspec/specs/srodowisko-docker-i-instalator/spec.md' <<'__KONIEC_PLIKU__'
@@ -23316,19 +26061,52 @@ Projekt SHALL zawierać katalog `openspec/` z plikiem `config.yaml` (`schema: sp
 - **WHEN** asystent OpenCode otwiera katalog projektu
 - **THEN** w `.agents/skills/` dostępne są skille przepływów OpenSpec (`openspec-propose`, `openspec-apply-change`, `openspec-update-change`, `openspec-sync-specs`, `openspec-archive-change`, `openspec-explore` oraz `openspec`), a sekcja OpenSpec opisuje pracę z nimi po polsku w `AGENTS.md` i `README.md`
 
-### Requirement: Stack Docker Compose z usługami php, nginx, database i mailpit
+### Requirement: Stack Docker Compose z usługami php, nginx, database, mailpit i s3
 
-Plik `compose.yaml` (projekt `game_catalog`) SHALL definiować cztery usługi: `php` (obraz z `php:8.4-fpm` i Composerem 2, katalog `.:/app`), `nginx` (`nginx:1.27-alpine`, FastCGI do `php:9000`, `root /app/public`), `mailpit` (lokalna skrzynka, podgląd na `127.0.0.1:${MAILPIT_PORT:-8026}`) i `database` (`postgres:16-alpine` z healthcheckiem `pg_isready` i wolumenem `database_data`).
+Plik `compose.yaml` (projekt `game_catalog`) SHALL definiować pięć usług: `s3` (`chrislusf/seaweedfs`, magazyn screenów i wideo), `php` (obraz z `php:8.4-fpm` i Composerem 2, katalog `.:/app`), `nginx` (`nginx:1.27-alpine`, FastCGI do `php:9000`, `root /app/public`), `mailpit` (lokalna skrzynka, podgląd na `127.0.0.1:${MAILPIT_PORT:-8026}`) i `database` (`postgres:16-alpine` z healthcheckiem `pg_isready` i wolumenem `database_data`).
 
 #### Scenario: Uruchomienie i stan zdrowia kontenerów
 
 - **WHEN** wykonane zostanie `docker compose up -d --wait`
-- **THEN** kontenery `php`, `nginx`, `mailpit` i `database` uruchamiają się, a usługa `database` osiąga stan `healthy`
+- **THEN** kontenery `php`, `nginx`, `mailpit`, `database` i `s3` uruchamiają się, a usługa `database` osiąga stan `healthy`
 
 #### Scenario: Routing żądań i serwowanie dynamicznych assetów przez Nginx
 
 - **WHEN** Nginx otrzyma żądanie strony HTML lub logicznego URL assetu AssetMappera, którego plik nie istnieje fizycznie w `public/`
 - **THEN** reguły `try_files` przekazują żądanie do `/index.php`, dzięki czemu zarówno strony, jak i CSS/JS w trybie `dev` zwracają kod `200`
+
+### Requirement: Lokalny magazyn S3
+
+`compose.yaml` SHALL uruchamiać usługę `s3` zgodną z S3. nginx SHALL udostępniać pliki pod `/media/` tylko do odczytu.
+
+#### Scenario: Anonimowy zapis
+
+- **WHEN** klient wyśle `PUT` pod `/media/`
+- **THEN** serwer odpowiada kodem `403`.
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'openspec/specs/strony-bledow/spec.md')"
+cat > 'openspec/specs/strony-bledow/spec.md' <<'__KONIEC_PLIKU__'
+# strony-bledow Specification
+
+## Purpose
+
+Zdolność opisuje stronę błędu 500, którą odwiedzający widzi w środowisku produkcyjnym zamiast szczegółów wyjątku.
+
+## Requirements
+
+### Requirement: Strona błędu 500 w produkcji
+
+Przy wyłączonym debug błąd `500` SHALL pokazywać stronę w stylu Poziom Jeden z odnośnikiem do `/gry`. Strona MUST NOT ujawniać szczegółów wyjątku ani zależeć od bazy danych lub Reacta. Przy włączonym debug SHALL zostać strona wyjątku Symfony.
+
+#### Scenario: Błąd w produkcji
+
+- **WHEN** aplikacja z wyłączonym debug obsłuży nieprzechwycony wyjątek
+- **THEN** odpowiedź zawiera stronę „Coś się zawiesiło” bez treści wyjątku.
+
+#### Scenario: Błąd w dev
+
+- **WHEN** aplikacja z włączonym debug obsłuży nieprzechwycony wyjątek
+- **THEN** odpowiedź pokazuje stronę wyjątku Symfony.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/szczegoly-gry/spec.md')"
 cat > 'openspec/specs/szczegoly-gry/spec.md' <<'__KONIEC_PLIKU__'
@@ -23524,6 +26302,99 @@ Automatyczne wysłanie formularza przeładowuje dokument. Jeśli pole `q` miało
 
 - **WHEN** użytkownik wpisuje frazę i automatyczne wysłanie przeładowuje stronę z wynikami
 - **THEN** pole `q` ma fokus, a kursor stoi na końcu wpisanej frazy.
+
+### Requirement: Popupy i baner zgód w stylu Poziom Jeden
+
+Modal dokumentu prawnego i baner zgód cookies SHALL być komponentami React z `React.createElement` w `assets/react/controllers/`, ostylowanymi w `assets/styles/app.css` grubymi czarnymi ramkami, twardym cieniem i kolorami motywu. Modal MUST wyświetlać się nad treścią z przyciemnionym tłem, a baner MUST zajmować dolny obszar ekranu i dostosowywać się do telefonu.
+
+#### Scenario: Modal nad treścią
+
+- **WHEN** użytkownik otworzy dokument prawny w popupie
+- **THEN** modal ma `position: fixed`, tło przykrywa stronę, a treść przewija się w obrębie okna.
+
+#### Scenario: Responsywny baner cookies
+
+- **WHEN** strona jest wyświetlana na ekranie o szerokości do 680 px
+- **THEN** przyciski i przełączniki banera układają się pionowo i pozostają w całości widoczne.
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'openspec/specs/ustawienia-analityki-i-integracje/spec.md')"
+cat > 'openspec/specs/ustawienia-analityki-i-integracje/spec.md' <<'__KONIEC_PLIKU__'
+## Purpose
+
+Zdolność opisuje ustawienia analityki, tagów i integracji zarządzane z panelu administratora, baner zgód cookies oraz bezpieczne ładowanie skryptów i linku do Patronite na stronach serwisu.
+
+## Requirements
+
+### Requirement: Ustawienia integracji w panelu administratora
+
+Encja `App\Settings\Domain\Entity\Setting` SHALL mapować tabelę `settings` z unikalnym kluczem i wartością. System SHALL udostępniać w `/admin` formularz `SettingsForm` z polami GA4, GTM, Meta Pixel, Hotjar, Clarity, Google Search Console i Patronite oraz `POST /admin/ustawienia` z CSRF `settings`, dostępny tylko dla `ROLE_ADMIN`. Komenda SHALL walidować format identyfikatorów i usuwać wpisy dla pustych wartości.
+
+#### Scenario: Administrator zapisuje ustawienia
+
+- **WHEN** administrator wyśle poprawne identyfikatory i adres Patronite z ważnym tokenem CSRF
+- **THEN** wartości trafiają do tabeli `settings`, a po przekierowaniu `/admin` pokazuje komunikat sukcesu.
+
+#### Scenario: Błędne identyfikatory są odrzucane
+
+- **WHEN** administrator wyśle niepoprawny identyfikator GA4, Meta Pixel lub adres Patronite
+- **THEN** serwer nie zapisuje błędnych wartości i pokazuje komunikaty walidacji po polsku.
+
+#### Scenario: Puste pole usuwa ustawienie
+
+- **WHEN** administrator zapisze pustą wartość dla istniejącego klucza
+- **THEN** wpis znika z tabeli, a skrypt lub odnośnik nie pojawia się na stronach.
+
+#### Scenario: Ochrona CSRF i ról
+
+- **WHEN** żądanie `POST /admin/ustawienia` pochodzi od gościa, użytkownika bez `ROLE_ADMIN` lub ma błędny token CSRF
+- **THEN** serwer odmawia dostępu odpowiednio przekierowaniem do logowania lub kodem `403` i nie zmienia ustawień.
+
+### Requirement: Skrypty analityczne i link Patronite na stronach
+
+Props wspólne SHALL zawierać `analytics` z identyfikatorami GA4, GTM, Meta Pixel, Hotjar i Clarity przefiltrowanymi przez wzorce po stronie serwera. Skrypty tych integracji MUST być ładowane przez React tylko po zgodzie użytkownika. Funkcja Twig `google_site_verification_meta()` SHALL wstawiać wyłącznie bezpieczny znacznik weryfikacji Google. Stopka SHALL pokazywać link Patronite z poprawnego adresu HTTP lub HTTPS.
+
+#### Scenario: Brak skryptów śledzących przed decyzją
+
+- **WHEN** klient pobiera HTML strony `/gry` z zapisanymi identyfikatorami integracji
+- **THEN** HTML nie zawiera skryptów GA4, GTM, Meta Pixel, Hotjar ani Clarity, a props `analytics` zawierają poprawne identyfikatory.
+
+#### Scenario: Link Patronite w stopce
+
+- **WHEN** ustawienie `support.patronite_url` ma poprawny adres
+- **THEN** props `footer.patroniteUrl` zawierają ten adres, a stopka renderuje odnośnik „Patronite”.
+
+#### Scenario: Niepoprawne dane nie trafiają do HTML ani propsów
+
+- **WHEN** w bazie znajduje się wartość niezgodna ze wzorcem identyfikatora
+- **THEN** props `analytics` mają pustą wartość dla tego pola, a stopka pomija link do Patronite.
+
+### Requirement: Baner zgód cookies z przełącznikami kategorii
+
+Serwis SHALL pokazywać przy pierwszej wizycie baner zgód cookies z przełącznikami: niezbędne (zawsze włączone i wyłączone z edycji), analityczne (GA4, GTM, Hotjar, Clarity) oraz marketingowe (Meta Pixel). Baner MUST mieć przyciski „Akceptuj wszystkie”, „Odrzuć wszystkie” i „Zapisz wybór”. Wybór SHALL być zapisany w `localStorage`, a link „Ustawienia cookies” w stopce MUST pozwalać go ponownie otworzyć i zmienić.
+
+#### Scenario: Pierwsza wizyta pokazuje baner
+
+- **WHEN** użytkownik bez zapisanego wyboru otwiera stronę serwisu
+- **THEN** widzi baner z trzema kategoriami, z których tylko „Niezbędne” jest włączone i zablokowane do zmiany.
+
+#### Scenario: Zmiana zgód z stopki
+
+- **WHEN** użytkownik zapisze wybór, a następnie kliknie „Ustawienia cookies” w stopce
+- **THEN** baner otwiera się ponownie z zapisanymi wartościami przełączników, a zapis nowego wyboru nadpisuje `localStorage`.
+
+#### Scenario: Skrypty po zgodzie
+
+- **WHEN** użytkownik włączy i zapisze kategorię analityczną lub marketingową
+- **THEN** strona ładuje skrypty należące do włączonych kategorii, a przy wyłączeniu wcześniej udzielonej zgody przeładowuje się bez tych skryptów.
+
+### Requirement: Ikonka ustawień cookies
+
+Gdy baner zgód jest zamknięty, strona SHALL pokazywać z boku przycisk z ikonką ciasteczka, który otwiera baner z zapisanym wyborem.
+
+#### Scenario: Zmiana zgód ikonką
+
+- **WHEN** użytkownik z zapisanym wyborem kliknie ikonkę
+- **THEN** baner otwiera się z zapisanymi przełącznikami.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md')"
 cat > 'openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md' <<'__KONIEC_PLIKU__'
@@ -23537,12 +26408,17 @@ Zdolność definiuje minimalną encję użytkownika, mechanizm logowania i wylog
 
 ### Requirement: Minimalny model użytkownika i relacja z grami
 
-Encja `App\Auth\Domain\Entity\User` SHALL zawierać wyłącznie pola `id` (UUID v7), `email` (unikalny, maks. 180 znaków), `password` (hash hasła) oraz `roles` (json, lista ról), implementować `UserInterface` i `PasswordAuthenticatedUserInterface` oraz zwracać w `getRoles()` co najmniej `ROLE_USER`. `Game` SHALL mieć wymaganą relację `ManyToOne` `owner` do `User` (`owner_id` NOT NULL): jeden użytkownik może posiadać wiele gier, a jedna gra ma dokładnie jednego właściciela.
+Encja `App\Auth\Domain\Entity\User` SHALL zawierać pola `id` (UUID v7), `email` (unikalny, maks. 180 znaków), `password` (hash), `roles` (json), `activationToken` (unikalny, nullable, 64 znaki hex), `activationExpiresAt` i `activatedAt`, implementować `UserInterface` i `PasswordAuthenticatedUserInterface` oraz zwracać w `getRoles()` co najmniej `ROLE_USER`. `Game` SHALL mieć wymaganą relację `ManyToOne` `owner` do `User` (`owner_id` NOT NULL).
 
-#### Scenario: Encja User ma tylko cztery pola danych
+#### Scenario: Encja User ma pola danych i aktywacji
 
 - **WHEN** odczytane zostaną właściwości klasy `App\Auth\Domain\Entity\User` przez refleksję
-- **THEN** zestaw niestatycznych właściwości klasy jest równy zbiorowi `{id, email, password, roles}`.
+- **THEN** zestaw niestatycznych właściwości klasy jest równy zbiorowi `{id, email, password, roles, activationToken, activationExpiresAt, activatedAt}`.
+
+#### Scenario: Stan aktywacji nowego użytkownika
+
+- **WHEN** utworzony zostanie nowy `User` i wywołane zostanie `beginActivation()`
+- **THEN** użytkownik nie jest aktywny, token ma 64 znaki hex, a `activate()` ustawia `activatedAt` i usuwa token.
 
 #### Scenario: Rola domyślna i hashowanie hasła
 
@@ -23630,6 +26506,77 @@ System SHALL zezwalać użytkownikowi z `ROLE_USER` na edycję i usuwanie wyłą
 
 - **WHEN** użytkownik z `ROLE_USER` utworzy grę przez endpoint API
 - **THEN** zapisana gra ma `owner` ustawionego na konto zalogowanego użytkownika, niezależnie od ewentualnego pola `ownerId` wysłanego w żądaniu.
+
+### Requirement: Rejestracja konta e-mailem i hasłem
+
+System SHALL udostępniać `GET /rejestracja` z komponentem `Register`, polami `email` i `password`, tokenem CSRF `register` oraz odnośnikiem do regulaminu. `POST /rejestracja` SHALL tworzyć nieaktywne konto, wysyłać odnośnik aktywacyjny i odpowiadać identycznie dla nowego oraz istniejącego aktywnego adresu. Endpoint MUST wymagać CSRF i ograniczać żądania do 5 na 15 minut.
+
+#### Scenario: Gość otwiera formularz rejestracji
+
+- **WHEN** klient wysyła `GET /rejestracja`
+- **THEN** otrzymuje kod `200`, komponent `Register`, pola e-mail i hasło oraz odnośnik `/dokumenty/regulamin`.
+
+#### Scenario: Nowe konto i wysłana wiadomość
+
+- **WHEN** klient wyśle `POST /rejestracja` z nowym adresem, hasłem co najmniej 8 znaków i ważnym tokenem CSRF
+- **THEN** powstaje nieaktywne konto, a wiadomość zawiera odnośnik `/rejestracja/aktywacja/{token}` zbudowany z `DEFAULT_URI`.
+
+#### Scenario: Istniejące aktywne konto
+
+- **WHEN** klient zarejestruje ponownie adres aktywnego konta
+- **THEN** odpowiedź jest taka sama, konto i hasło się nie zmieniają, a nowa wiadomość nie jest wysyłana.
+
+#### Scenario: Błędne dane i limit prób
+
+- **WHEN** klient wyśle niepoprawny e-mail, za krótkie hasło, błędny token CSRF lub szóste żądanie w 15 minut
+- **THEN** serwer odpowiada odpowiednio kodem `422`, `403` lub `429` i nie tworzy konta.
+
+### Requirement: Aktywacja konta i blokada logowania
+
+Otwarcie `GET /rejestracja/aktywacja/{token}` SHALL pokazywać przycisk potwierdzenia i niczego nie zmieniać. `POST /rejestracja/aktywacja/{token}` z CSRF `activate` SHALL ustawiać `activatedAt` i usuwać token. Logowanie konta bez `activatedAt` MUST być zablokowane przez `UserChecker`, a nieznany token zwraca `404`.
+
+#### Scenario: Potwierdzenie aktywacji przyciskiem
+
+- **WHEN** odbiorca otworzy odnośnik aktywacyjny i wyśle `POST` z ważnym tokenem CSRF
+- **THEN** konto jest aktywne, token zostaje usunięty, a ponowne użycie odnośnika zwraca `404`.
+
+#### Scenario: Logowanie przed aktywacją
+
+- **WHEN** użytkownik bez aktywacji wyśle poprawne dane logowania
+- **THEN** nie zostaje zalogowany, a `/login` pokazuje komunikat o nieaktywnym koncie.
+
+#### Scenario: Logowanie po aktywacji
+
+- **WHEN** użytkownik aktywuje konto i zaloguje się poprawnymi danymi
+- **THEN** zostaje przekierowany do `/panel` i widzi panel twórcy.
+
+### Requirement: Termin ważności odnośnika aktywacyjnego
+
+Odnośnik aktywacyjny SHALL być ważny 24 godziny od ostatniej rejestracji adresu. Po tym czasie `GET` i `POST` odnośnika MUST zwracać `404`, a konto pozostaje nieaktywne. Ponowna rejestracja po terminie SHALL wysłać nowy token.
+
+#### Scenario: Wygasły odnośnik
+
+- **WHEN** odbiorca otworzy odnośnik po 24 godzinach
+- **THEN** otrzymuje kod `404`, a konto nie jest aktywne.
+
+#### Scenario: Ponowna rejestracja po terminie
+
+- **WHEN** gość zarejestruje ten sam adres po wygaśnięciu odnośnika
+- **THEN** dostaje wiadomość z nowym odnośnikiem, który aktywuje konto.
+
+### Requirement: Akceptacja regulaminu przy rejestracji
+
+Formularz rejestracji SHALL mieć niezaznaczony, wymagany checkbox akceptacji regulaminu. Bez akceptacji `POST /rejestracja` MUST zwracać `422` i nie tworzyć konta. Po akceptacji system SHALL zapisać użytkownika, slug, tytuł i treść regulaminu oraz czas akceptacji.
+
+#### Scenario: Rejestracja bez akceptacji
+
+- **WHEN** gość wyśle formularz bez zaznaczonego checkboxa
+- **THEN** serwer odpowiada kodem `422` i nie wysyła wiadomości.
+
+#### Scenario: Rejestracja z akceptacją
+
+- **WHEN** gość wyśle poprawny formularz z zaznaczonym checkboxem
+- **THEN** w bazie powstaje wpis z treścią regulaminu i czasem akceptacji.
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'phpcs.xml.dist')"
 cat > 'phpcs.xml.dist' <<'__KONIEC_PLIKU__'
@@ -23771,10 +26718,6 @@ cat > 'psalm-baseline.xml' <<'__KONIEC_PLIKU__'
     <PossiblyNullArrayOffset>
       <code><![CDATA[self::EXTENSIONS]]></code>
     </PossiblyNullArrayOffset>
-    <TaintedFile>
-      <code><![CDATA[copy($file->getPathname(), $this->publicDir.'/'.$path)]]></code>
-      <code><![CDATA[unlink($file)]]></code>
-    </TaintedFile>
   </file>
   <file src="src/Catalog/Game/Presentation/Controller/PanelGameController.php">
     <ArgumentTypeCoercion>
@@ -23863,6 +26806,120 @@ return static function (array $context) {
     return new Kernel($context['APP_ENV'], (bool) $context['APP_DEBUG']);
 };
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Application/ActivateAccount/ActivateAccountCommand.php')"
+cat > 'src/Auth/Application/ActivateAccount/ActivateAccountCommand.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Application\ActivateAccount;
+
+final class ActivateAccountCommand
+{
+    public function __construct(public readonly string $token)
+    {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Application/ActivateAccount/ActivateAccountHandler.php')"
+cat > 'src/Auth/Application/ActivateAccount/ActivateAccountHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Application\ActivateAccount;
+
+use App\Auth\Domain\Exception\ActivationTokenNotFound;
+use App\Auth\Domain\Repository\UserRepositoryInterface;
+use Psr\Clock\ClockInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'command.bus')]
+final class ActivateAccountHandler
+{
+    public function __construct(
+        private readonly UserRepositoryInterface $users,
+        private readonly ClockInterface $clock,
+    ) {
+    }
+
+    public function __invoke(ActivateAccountCommand $message): void
+    {
+        $user = $this->users->findByActivationToken($message->token) ?? throw new ActivationTokenNotFound();
+
+        if ($user->isActivated()) {
+            return;
+        }
+
+        $now = $this->clock->now();
+        if ($user->isActivationExpired($now)) {
+            throw new ActivationTokenNotFound();
+        }
+
+        $user->activate($now);
+        $this->users->save($user);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Application/GetActivation/ActivationDto.php')"
+cat > 'src/Auth/Application/GetActivation/ActivationDto.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Application\GetActivation;
+
+final readonly class ActivationDto
+{
+    public function __construct(public string $email)
+    {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Application/GetActivation/GetActivationHandler.php')"
+cat > 'src/Auth/Application/GetActivation/GetActivationHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Application\GetActivation;
+
+use App\Auth\Domain\Repository\UserRepositoryInterface;
+use Psr\Clock\ClockInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'query.bus')]
+final class GetActivationHandler
+{
+    public function __construct(
+        private readonly UserRepositoryInterface $users,
+        private readonly ClockInterface $clock,
+    ) {
+    }
+
+    public function __invoke(GetActivationQuery $message): ?ActivationDto
+    {
+        $user = $this->users->findByActivationToken($message->token);
+
+        return null === $user || $user->isActivationExpired($this->clock->now()) ? null : new ActivationDto($user->getEmail());
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Application/GetActivation/GetActivationQuery.php')"
+cat > 'src/Auth/Application/GetActivation/GetActivationQuery.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Application\GetActivation;
+
+final class GetActivationQuery
+{
+    public function __construct(public readonly string $token)
+    {
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Auth/Application/GetUserIdByEmail/GetUserIdByEmailHandler.php')"
 cat > 'src/Auth/Application/GetUserIdByEmail/GetUserIdByEmailHandler.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -23903,6 +26960,179 @@ final class GetUserIdByEmailQuery
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Application/Port/ActivationMailerInterface.php')"
+cat > 'src/Auth/Application/Port/ActivationMailerInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Application\Port;
+
+use App\Auth\Domain\Entity\User;
+
+interface ActivationMailerInterface
+{
+    public function sendActivation(User $user, string $token): void;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Application/Register/RegisterCommand.php')"
+cat > 'src/Auth/Application/Register/RegisterCommand.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Application\Register;
+
+use Symfony\Component\Validator\Constraints as Assert;
+
+final class RegisterCommand
+{
+    #[Assert\NotBlank(message: 'Podaj adres e-mail.')]
+    #[Assert\Email(message: 'Podaj poprawny adres e-mail.')]
+    #[Assert\Length(max: 180, maxMessage: 'Adres e-mail jest za długi.')]
+    public readonly string $email;
+
+    #[Assert\NotBlank(message: 'Podaj hasło.')]
+    #[Assert\Length(min: 8, minMessage: 'Hasło musi mieć co najmniej 8 znaków.', max: 4096, maxMessage: 'Hasło jest za długie.')]
+    public readonly string $password;
+
+    public function __construct(
+        string $email,
+        string $password,
+        #[Assert\IsTrue(message: 'Zaakceptuj regulamin, aby założyć konto.')]
+        public readonly bool $termsAccepted,
+    ) {
+        $this->email = mb_strtolower(trim($email));
+        $this->password = $password;
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Application/Register/RegisterHandler.php')"
+cat > 'src/Auth/Application/Register/RegisterHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Application\Register;
+
+use App\Auth\Application\Port\ActivationMailerInterface;
+use App\Auth\Domain\Entity\TermsAcceptance;
+use App\Auth\Domain\Entity\User;
+use App\Auth\Domain\Repository\TermsAcceptanceRepositoryInterface;
+use App\Auth\Domain\Repository\UserRepositoryInterface;
+use App\Shared\Application\Port\TermsProviderInterface;
+use Psr\Clock\ClockInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+
+#[AsMessageHandler(bus: 'command.bus')]
+final class RegisterHandler
+{
+    private const TERMS = 'regulamin';
+
+    public function __construct(
+        private readonly UserRepositoryInterface $users,
+        private readonly ActivationMailerInterface $mailer,
+        private readonly UserPasswordHasherInterface $hasher,
+        private readonly ClockInterface $clock,
+        private readonly TermsProviderInterface $terms,
+        private readonly TermsAcceptanceRepositoryInterface $acceptances,
+    ) {
+    }
+
+    public function __invoke(RegisterCommand $message): void
+    {
+        $user = $this->users->findOneByEmail($message->email);
+
+        if (null !== $user && $user->isActivated()) {
+            // The response is the same for every address, so registration does not reveal accounts.
+            return;
+        }
+
+        $terms = $this->terms->current(self::TERMS) ?? throw new \DomainException('Regulamin jest niedostępny.');
+
+        if (null === $user) {
+            $user = (new User())->setEmail($message->email);
+        }
+
+        $user->setPassword($this->hasher->hashPassword($user, $message->password));
+        $token = $user->beginActivation($this->clock->now());
+        $this->users->save($user);
+        $this->acceptances->save(new TermsAcceptance($user, $terms->slug, $terms->title, $terms->content, $this->clock->now()));
+        $this->mailer->sendActivation($user, $token);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Domain/Entity/TermsAcceptance.php')"
+cat > 'src/Auth/Domain/Entity/TermsAcceptance.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Domain\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * What a user accepted and when. It keeps a copy of the text, because the document can change later.
+ */
+#[ORM\Entity]
+#[ORM\Table(name: 'terms_acceptances')]
+class TermsAcceptance
+{
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    public function __construct(
+        #[ORM\ManyToOne]
+        #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+        private User $user,
+        #[ORM\Column(length: 100)]
+        private string $documentSlug,
+        #[ORM\Column(length: 180)]
+        private string $documentTitle,
+        #[ORM\Column(type: 'text')]
+        private string $documentContent,
+        #[ORM\Column]
+        private \DateTimeImmutable $acceptedAt,
+    ) {
+        $this->id = Uuid::v7();
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getUser(): User
+    {
+        return $this->user;
+    }
+
+    public function getDocumentSlug(): string
+    {
+        return $this->documentSlug;
+    }
+
+    public function getDocumentTitle(): string
+    {
+        return $this->documentTitle;
+    }
+
+    public function getDocumentContent(): string
+    {
+        return $this->documentContent;
+    }
+
+    public function getAcceptedAt(): \DateTimeImmutable
+    {
+        return $this->acceptedAt;
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Auth/Domain/Entity/User.php')"
 cat > 'src/Auth/Domain/Entity/User.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -23924,6 +27154,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[UniqueEntity(fields: ['email'])]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    private const ACTIVATION_TTL = '+24 hours';
+
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME)]
     private Uuid $id;
@@ -23942,6 +27174,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
      */
     #[ORM\Column(type: 'json')]
     private array $roles = [];
+
+    #[ORM\Column(length: 64, unique: true, nullable: true)]
+    private ?string $activationToken = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $activationExpiresAt = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $activatedAt = null;
 
     public function __construct()
     {
@@ -23984,6 +27225,42 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+    public function isActivated(): bool
+    {
+        return null !== $this->activatedAt;
+    }
+
+    /**
+     * A token that is still valid is kept, so that the link of an earlier message keeps working.
+     */
+    public function beginActivation(\DateTimeImmutable $now): string
+    {
+        if (null === $this->activationToken || $this->isActivationExpired($now)) {
+            $this->activationToken = bin2hex(random_bytes(32));
+        }
+        $this->activationExpiresAt = $now->modify(self::ACTIVATION_TTL);
+        $this->activatedAt = null;
+
+        return $this->activationToken;
+    }
+
+    public function getActivationToken(): ?string
+    {
+        return $this->activationToken;
+    }
+
+    public function isActivationExpired(\DateTimeImmutable $now): bool
+    {
+        return null === $this->activationExpiresAt || $now >= $this->activationExpiresAt;
+    }
+
+    public function activate(\DateTimeImmutable $at): void
+    {
+        $this->activatedAt = $at;
+        $this->activationToken = null;
+        $this->activationExpiresAt = null;
+    }
+
     #[\Override]
     public function getRoles(): array
     {
@@ -24012,6 +27289,43 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Domain/Exception/ActivationTokenNotFound.php')"
+cat > 'src/Auth/Domain/Exception/ActivationTokenNotFound.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Domain\Exception;
+
+final class ActivationTokenNotFound extends \RuntimeException
+{
+    public function __construct()
+    {
+        parent::__construct('Nie znaleziono konta do aktywacji.');
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Domain/Repository/TermsAcceptanceRepositoryInterface.php')"
+cat > 'src/Auth/Domain/Repository/TermsAcceptanceRepositoryInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Domain\Repository;
+
+use App\Auth\Domain\Entity\TermsAcceptance;
+use App\Auth\Domain\Entity\User;
+
+interface TermsAcceptanceRepositoryInterface
+{
+    public function save(TermsAcceptance $acceptance): void;
+
+    /**
+     * @return list<TermsAcceptance> the oldest first
+     */
+    public function findByUser(User $user): array;
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Auth/Domain/Repository/UserRepositoryInterface.php')"
 cat > 'src/Auth/Domain/Repository/UserRepositoryInterface.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -24028,6 +27342,10 @@ interface UserRepositoryInterface
     public function findOneByEmail(string $email): ?User;
 
     public function findById(Uuid $id): ?User;
+
+    public function findByActivationToken(string $token): ?User;
+
+    public function save(User $user): void;
 }
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Auth/Infrastructure/DataFixtures/UserFixtures.php')"
@@ -24061,11 +27379,90 @@ class UserFixtures extends Fixture
         foreach ($accounts as $email => [$password, $roles]) {
             $user = (new User())->setEmail($email)->setRoles($roles);
             $user->setPassword($this->hasher->hashPassword($user, $password));
+            $user->activate(new \DateTimeImmutable());
             $manager->persist($user);
             $this->addReference($email, $user);
         }
 
         $manager->flush();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Infrastructure/Mail/SymfonyActivationMailer.php')"
+cat > 'src/Auth/Infrastructure/Mail/SymfonyActivationMailer.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Infrastructure\Mail;
+
+use App\Auth\Application\Port\ActivationMailerInterface;
+use App\Auth\Domain\Entity\User;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Email;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+
+final class SymfonyActivationMailer implements ActivationMailerInterface
+{
+    public function __construct(
+        private readonly MailerInterface $mailer,
+        private readonly UrlGeneratorInterface $urls,
+        // Not the Host header of the request, which the sender of the request controls.
+        #[Autowire(env: 'DEFAULT_URI')]
+        private readonly string $baseUrl,
+    ) {
+    }
+
+    #[\Override]
+    public function sendActivation(User $user, string $token): void
+    {
+        $link = rtrim($this->baseUrl, '/').$this->urls->generate('app_register_activate', ['token' => $token]);
+        $text = sprintf(
+            "Ktoś (mamy nadzieję, że Ty) utworzył konto w Poziom Jeden na adres %s.\n\nAktywuj konto (odnośnik jest ważny 24 godziny):\n%s\n\nJeśli to nie Ty, zignoruj tę wiadomość.\n",
+            $user->getEmail(),
+            $link,
+        );
+
+        $this->mailer->send((new Email())->to($user->getEmail())->subject('Aktywuj konto w Poziom Jeden')->text($text));
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Infrastructure/Persistence/Doctrine/TermsAcceptanceRepository.php')"
+cat > 'src/Auth/Infrastructure/Persistence/Doctrine/TermsAcceptanceRepository.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Infrastructure\Persistence\Doctrine;
+
+use App\Auth\Domain\Entity\TermsAcceptance;
+use App\Auth\Domain\Entity\User;
+use App\Auth\Domain\Repository\TermsAcceptanceRepositoryInterface;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+
+/**
+ * @extends ServiceEntityRepository<TermsAcceptance>
+ */
+class TermsAcceptanceRepository extends ServiceEntityRepository implements TermsAcceptanceRepositoryInterface
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, TermsAcceptance::class);
+    }
+
+    #[\Override]
+    public function save(TermsAcceptance $acceptance): void
+    {
+        $this->getEntityManager()->persist($acceptance);
+        $this->getEntityManager()->flush();
+    }
+
+    #[\Override]
+    public function findByUser(User $user): array
+    {
+        return $this->findBy(['user' => $user], ['id' => 'ASC']);
     }
 }
 __KONIEC_PLIKU__
@@ -24103,6 +27500,19 @@ class UserRepository extends ServiceEntityRepository implements UserRepositoryIn
     public function findById(Uuid $id): ?User
     {
         return $this->find($id);
+    }
+
+    #[\Override]
+    public function findByActivationToken(string $token): ?User
+    {
+        return $this->findOneBy(['activationToken' => $token]);
+    }
+
+    #[\Override]
+    public function save(User $user): void
+    {
+        $this->getEntityManager()->persist($user);
+        $this->getEntityManager()->flush();
     }
 }
 __KONIEC_PLIKU__
@@ -24142,6 +27552,152 @@ final class EntryPoint implements AuthenticationEntryPointInterface
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Infrastructure/Security/UserChecker.php')"
+cat > 'src/Auth/Infrastructure/Security/UserChecker.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Infrastructure\Security;
+
+use App\Auth\Domain\Entity\User;
+use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\Exception\CustomUserMessageAccountStatusException;
+use Symfony\Component\Security\Core\User\UserCheckerInterface;
+use Symfony\Component\Security\Core\User\UserInterface;
+
+final class UserChecker implements UserCheckerInterface
+{
+    #[\Override]
+    public function checkPreAuth(UserInterface $user): void
+    {
+        if (!$user instanceof User || $user->isActivated()) {
+            return;
+        }
+
+        $exception = new CustomUserMessageAccountStatusException('Konto nie jest jeszcze aktywne. Otwórz odnośnik z wiadomości e-mail.');
+        $exception->setUser($user);
+
+        throw $exception;
+    }
+
+    #[\Override]
+    public function checkPostAuth(UserInterface $user, ?TokenInterface $token = null): void
+    {
+        $this->checkPreAuth($user);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Auth/Presentation/Controller/RegistrationController.php')"
+cat > 'src/Auth/Presentation/Controller/RegistrationController.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auth\Presentation\Controller;
+
+use App\Auth\Application\ActivateAccount\ActivateAccountCommand;
+use App\Auth\Application\GetActivation\GetActivationQuery;
+use App\Auth\Application\Register\RegisterCommand;
+use App\Auth\Domain\Exception\ActivationTokenNotFound;
+use App\Shared\Application\Port\CommandBusInterface;
+use App\Shared\Application\Port\QueryBusInterface;
+use App\Shared\Presentation\LayoutProps;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\RateLimit;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
+use Symfony\Component\Validator\Exception\ValidationFailedException;
+
+final class RegistrationController extends AbstractController
+{
+    private const TOKEN = '[a-f0-9]{64}';
+
+    public function __construct(
+        private readonly CommandBusInterface $commands,
+        private readonly QueryBusInterface $queries,
+        private readonly LayoutProps $layout,
+        private readonly CsrfTokenManagerInterface $tokens,
+    ) {
+    }
+
+    #[Route('/rejestracja', name: 'app_register', methods: ['GET'])]
+    public function register(): Response
+    {
+        return $this->render('app.html.twig', [
+            'component' => 'Register',
+            'props' => $this->layout->build('Rejestracja — Poziom Jeden') + [
+                'registerUrl' => $this->generateUrl('app_register_submit'),
+                'csrfToken' => $this->tokens->getToken('register')->getValue(),
+                'regulationsUrl' => $this->generateUrl('legal_document', ['slug' => 'regulamin']),
+            ],
+        ]);
+    }
+
+    #[Route('/rejestracja', name: 'app_register_submit', methods: ['POST'])]
+    #[IsCsrfTokenValid('register', tokenKey: '_csrf_token')]
+    #[RateLimit('registration')]
+    public function submit(Request $request): JsonResponse
+    {
+        try {
+            $payload = $request->getPayload();
+            $this->commands->dispatch(new RegisterCommand($payload->getString('email'), $payload->getString('password'), $payload->getBoolean('termsAccepted')));
+        } catch (ValidationFailedException $e) {
+            return $this->json(['message' => (string) $e->getViolations()->get(0)->getMessage()], 422);
+        }
+
+        return $this->json(['message' => 'Sprawdź skrzynkę. Wysłaliśmy wiadomość z odnośnikiem aktywacyjnym.']);
+    }
+
+    #[Route('/rejestracja/aktywacja/{token}', name: 'app_register_activate', requirements: ['token' => self::TOKEN], methods: ['GET'])]
+    public function activationPage(string $token): Response
+    {
+        $activation = $this->queries->ask(new GetActivationQuery($token))
+            ?? throw $this->createNotFoundException('Nie znaleziono konta do aktywacji.');
+
+        return $this->activationPageResponse(
+            'Aktywuj konto',
+            sprintf('Potwierdź aktywację konta dla adresu %s.', $activation->email),
+            [
+                'buttonLabel' => 'Aktywuj konto',
+                'actionUrl' => $this->generateUrl('app_register_activate_submit', ['token' => $token]),
+            ],
+        );
+    }
+
+    #[Route('/rejestracja/aktywacja/{token}', name: 'app_register_activate_submit', requirements: ['token' => self::TOKEN], methods: ['POST'])]
+    #[IsCsrfTokenValid('activate', tokenKey: '_csrf_token')]
+    public function activate(string $token): Response
+    {
+        try {
+            $this->commands->dispatch(new ActivateAccountCommand($token));
+        } catch (ActivationTokenNotFound $e) {
+            throw $this->createNotFoundException($e->getMessage(), $e);
+        }
+
+        return $this->activationPageResponse('Konto aktywne', 'Możesz się już zalogować i korzystać z panelu twórcy.');
+    }
+
+    /**
+     * @param array{buttonLabel?: string, actionUrl?: string} $action
+     */
+    private function activationPageResponse(string $heading, string $message, array $action = []): Response
+    {
+        return $this->render('app.html.twig', [
+            'component' => 'ActivationPage',
+            'props' => $this->layout->build($heading.' — Poziom Jeden') + $action + [
+                'heading' => $heading,
+                'message' => $message,
+                'csrfToken' => $this->tokens->getToken('activate')->getValue(),
+            ],
+        ]);
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Auth/Presentation/Controller/SecurityController.php')"
 cat > 'src/Auth/Presentation/Controller/SecurityController.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -24154,6 +27710,7 @@ use App\Shared\Presentation\LayoutProps;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\CustomUserMessageAccountStatusException;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
@@ -24168,13 +27725,18 @@ final class SecurityController extends AbstractController
     #[Route('/login', name: 'app_login', methods: ['GET', 'POST'])]
     public function login(AuthenticationUtils $authentication): Response
     {
+        $error = $authentication->getLastAuthenticationError();
+        $message = $error instanceof CustomUserMessageAccountStatusException
+            ? $error->getMessageKey()
+            : 'Nieprawidłowy e-mail lub hasło.';
+
         return $this->render('app.html.twig', [
             'component' => 'Login',
             'props' => $this->layout->build('Logowanie — Poziom Jeden') + [
                 'loginUrl' => $this->generateUrl('app_login'),
                 'csrfToken' => $this->tokens->getToken('authenticate')->getValue(),
                 'lastUsername' => $authentication->getLastUsername(),
-                'error' => $authentication->getLastAuthenticationError() ? 'Nieprawidłowy e-mail lub hasło.' : null,
+                'error' => $error ? $message : null,
             ],
         ]);
     }
@@ -24183,6 +27745,436 @@ final class SecurityController extends AbstractController
     public function logout(): never
     {
         throw new \LogicException('The logout firewall intercepts this route.');
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Blog/Application/GetBlogArticleBySlug/BlogArticleDto.php')"
+cat > 'src/Blog/Application/GetBlogArticleBySlug/BlogArticleDto.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Application\GetBlogArticleBySlug;
+
+final readonly class BlogArticleDto
+{
+    /**
+     * @param list<string> $paragraphs
+     */
+    public function __construct(
+        public string $slug,
+        public string $title,
+        public string $publishedAt,
+        public array $paragraphs,
+    ) {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Blog/Application/GetBlogArticleBySlug/GetBlogArticleBySlugHandler.php')"
+cat > 'src/Blog/Application/GetBlogArticleBySlug/GetBlogArticleBySlugHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Application\GetBlogArticleBySlug;
+
+use App\Blog\Domain\Repository\BlogArticleRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'query.bus')]
+final class GetBlogArticleBySlugHandler
+{
+    public function __construct(private readonly BlogArticleRepositoryInterface $articles)
+    {
+    }
+
+    public function __invoke(GetBlogArticleBySlugQuery $query): ?BlogArticleDto
+    {
+        $article = $this->articles->findBySlug($query->slug);
+
+        if (null === $article) {
+            return null;
+        }
+
+        return new BlogArticleDto(
+            $article->slug,
+            $article->title,
+            $article->publishedAt->format('Y-m-d'),
+            $article->paragraphs(),
+        );
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Blog/Application/GetBlogArticleBySlug/GetBlogArticleBySlugQuery.php')"
+cat > 'src/Blog/Application/GetBlogArticleBySlug/GetBlogArticleBySlugQuery.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Application\GetBlogArticleBySlug;
+
+final class GetBlogArticleBySlugQuery
+{
+    public function __construct(public readonly string $slug)
+    {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Blog/Application/ListBlogArticles/BlogArticleSummaryDto.php')"
+cat > 'src/Blog/Application/ListBlogArticles/BlogArticleSummaryDto.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Application\ListBlogArticles;
+
+final readonly class BlogArticleSummaryDto
+{
+    public function __construct(
+        public string $slug,
+        public string $title,
+        public string $excerpt,
+        public string $publishedAt,
+    ) {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Blog/Application/ListBlogArticles/ListBlogArticlesHandler.php')"
+cat > 'src/Blog/Application/ListBlogArticles/ListBlogArticlesHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Application\ListBlogArticles;
+
+use App\Blog\Domain\Repository\BlogArticleRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'query.bus')]
+final class ListBlogArticlesHandler
+{
+    public function __construct(private readonly BlogArticleRepositoryInterface $articles)
+    {
+    }
+
+    /**
+     * @return list<BlogArticleSummaryDto>
+     */
+    public function __invoke(ListBlogArticlesQuery $query): array
+    {
+        return array_map(
+            static fn ($article): BlogArticleSummaryDto => new BlogArticleSummaryDto(
+                $article->slug,
+                $article->title,
+                $article->excerpt,
+                $article->publishedAt->format('Y-m-d'),
+            ),
+            $this->articles->findAll(),
+        );
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Blog/Application/ListBlogArticles/ListBlogArticlesQuery.php')"
+cat > 'src/Blog/Application/ListBlogArticles/ListBlogArticlesQuery.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Application\ListBlogArticles;
+
+final class ListBlogArticlesQuery
+{
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Blog/Domain/Model/BlogArticle.php')"
+cat > 'src/Blog/Domain/Model/BlogArticle.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Domain\Model;
+
+final readonly class BlogArticle
+{
+    public function __construct(
+        public string $slug,
+        public string $title,
+        public string $excerpt,
+        public \DateTimeImmutable $publishedAt,
+        public string $content,
+    ) {
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function paragraphs(): array
+    {
+        $paragraphs = preg_split('/\R{2,}/', trim($this->content)) ?: [];
+        $paragraphs = array_map(trim(...), $paragraphs);
+
+        return array_values(array_filter($paragraphs, static fn (string $paragraph): bool => '' !== $paragraph));
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Blog/Domain/Repository/BlogArticleRepositoryInterface.php')"
+cat > 'src/Blog/Domain/Repository/BlogArticleRepositoryInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Domain\Repository;
+
+use App\Blog\Domain\Model\BlogArticle;
+
+interface BlogArticleRepositoryInterface
+{
+    /**
+     * @return list<BlogArticle>
+     */
+    public function findAll(): array;
+
+    public function findBySlug(string $slug): ?BlogArticle;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Blog/Infrastructure/Content/FileBlogRepository.php')"
+cat > 'src/Blog/Infrastructure/Content/FileBlogRepository.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Infrastructure\Content;
+
+use App\Blog\Domain\Model\BlogArticle;
+use App\Blog\Domain\Repository\BlogArticleRepositoryInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Yaml\Yaml;
+
+/**
+ * Each article is one Markdown file with a YAML front matter header in content/blog.
+ */
+final class FileBlogRepository implements BlogArticleRepositoryInterface
+{
+    public function __construct(
+        #[Autowire('%kernel.project_dir%/content/blog')]
+        private readonly string $directory,
+    ) {
+    }
+
+    #[\Override]
+    public function findAll(): array
+    {
+        if (!is_dir($this->directory)) {
+            return [];
+        }
+
+        $articles = [];
+        foreach (scandir($this->directory) ?: [] as $name) {
+            if (!str_ends_with($name, '.md')) {
+                continue;
+            }
+
+            $slug = basename($name, '.md');
+            if (!self::isValidSlug($slug)) {
+                continue;
+            }
+
+            $path = $this->directory.'/'.$name;
+            if (!is_file($path)) {
+                continue;
+            }
+
+            $article = $this->read($slug, $path);
+            if (null !== $article) {
+                $articles[] = $article;
+            }
+        }
+
+        usort(
+            $articles,
+            static fn (BlogArticle $left, BlogArticle $right): int => $right->publishedAt <=> $left->publishedAt ?: strcmp($left->title, $right->title),
+        );
+
+        return $articles;
+    }
+
+    #[\Override]
+    public function findBySlug(string $slug): ?BlogArticle
+    {
+        if (!self::isValidSlug($slug)) {
+            return null;
+        }
+
+        $path = $this->directory.'/'.$slug.'.md';
+
+        return is_file($path) ? $this->read($slug, $path) : null;
+    }
+
+    private static function isValidSlug(string $slug): bool
+    {
+        return 1 === preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug);
+    }
+
+    private function read(string $slug, string $path): ?BlogArticle
+    {
+        // The slug is restricted to [a-z0-9-], so the path stays inside the content directory.
+        /** @psalm-suppress TaintedSSRF */
+        $text = file_get_contents($path);
+        if (false === $text) {
+            return null;
+        }
+
+        $meta = [];
+        $body = $text;
+        if (1 === preg_match('/^---\R(.*?)\R---\R?(.*)$/s', $text, $matches)) {
+            try {
+                $parsed = Yaml::parse($matches[1], Yaml::PARSE_DATETIME);
+            } catch (\Throwable) {
+                return null;
+            }
+            if (!is_array($parsed)) {
+                return null;
+            }
+            $meta = $parsed;
+            $body = $matches[2];
+        }
+
+        $title = is_string($meta['title'] ?? null) ? trim($meta['title']) : '';
+        if ('' === $title) {
+            return null;
+        }
+
+        $excerpt = is_string($meta['excerpt'] ?? null) ? trim($meta['excerpt']) : '';
+        $publishedAt = new \DateTimeImmutable('1970-01-01');
+        if (isset($meta['date'])) {
+            try {
+                $date = $meta['date'];
+                if ($date instanceof \DateTimeInterface) {
+                    $publishedAt = \DateTimeImmutable::createFromInterface($date);
+                } elseif (is_string($date)) {
+                    $publishedAt = new \DateTimeImmutable($date);
+                } else {
+                    return null;
+                }
+            } catch (\Exception) {
+                return null;
+            }
+        }
+
+        return new BlogArticle($slug, $title, $excerpt, $publishedAt, trim($body));
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Blog/Presentation/Controller/BlogController.php')"
+cat > 'src/Blog/Presentation/Controller/BlogController.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Presentation\Controller;
+
+use App\Blog\Application\GetBlogArticleBySlug\BlogArticleDto;
+use App\Blog\Application\GetBlogArticleBySlug\GetBlogArticleBySlugQuery;
+use App\Blog\Application\ListBlogArticles\BlogArticleSummaryDto;
+use App\Blog\Application\ListBlogArticles\ListBlogArticlesQuery;
+use App\Shared\Application\Port\QueryBusInterface;
+use App\Shared\Presentation\LayoutProps;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+
+final class BlogController extends AbstractController
+{
+    public function __construct(
+        private readonly QueryBusInterface $queries,
+        private readonly LayoutProps $layout,
+        private readonly UrlGeneratorInterface $urls,
+    ) {
+    }
+
+    #[Route('/blog', name: 'blog_index', methods: ['GET'])]
+    public function index(): Response
+    {
+        /** @var list<BlogArticleSummaryDto> $articles */
+        $articles = $this->queries->ask(new ListBlogArticlesQuery());
+
+        return $this->render('app.html.twig', [
+            'component' => 'Blog',
+            'props' => $this->layout->build('Blog — Poziom Jeden') + [
+                'articles' => array_map(fn (BlogArticleSummaryDto $article): array => [
+                    'slug' => $article->slug,
+                    'title' => $article->title,
+                    'excerpt' => $article->excerpt,
+                    'publishedAtDisplay' => (new \DateTimeImmutable($article->publishedAt))->format('d.m.Y'),
+                    'url' => $this->urls->generate('blog_show', ['slug' => $article->slug]),
+                ], $articles),
+            ],
+        ]);
+    }
+
+    #[Route('/blog/{slug}', name: 'blog_show', requirements: ['slug' => '[a-z0-9-]+'], methods: ['GET'])]
+    public function show(string $slug): Response
+    {
+        $article = $this->queries->ask(new GetBlogArticleBySlugQuery($slug));
+        if (!$article instanceof BlogArticleDto) {
+            throw $this->createNotFoundException('Nie znaleziono artykułu.');
+        }
+
+        return $this->render('app.html.twig', [
+            'component' => 'BlogPost',
+            'props' => $this->layout->build($article->title.' — Poziom Jeden') + [
+                'article' => [
+                    'slug' => $article->slug,
+                    'title' => $article->title,
+                    'publishedAtDisplay' => (new \DateTimeImmutable($article->publishedAt))->format('d.m.Y'),
+                    'paragraphs' => $article->paragraphs,
+                ],
+            ],
+        ]);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Dictionary/Application/Common/TypeLabelResolver.php')"
+cat > 'src/Catalog/Dictionary/Application/Common/TypeLabelResolver.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Dictionary\Application\Common;
+
+use App\Catalog\Dictionary\Domain\Entity\DictionaryEntry;
+use App\Catalog\Dictionary\Domain\Repository\DictionaryEntryRepositoryInterface;
+use Symfony\Contracts\Service\ResetInterface;
+
+/**
+ * The names of the game types, as the admin typed them in the dictionary.
+ */
+final class TypeLabelResolver implements ResetInterface
+{
+    /** @var array<string, string>|null */
+    private ?array $labels = null;
+
+    public function __construct(private readonly DictionaryEntryRepositoryInterface $dictionary)
+    {
+    }
+
+    public function label(string $value): string
+    {
+        if (null === $this->labels) {
+            $this->labels = [];
+            foreach ($this->dictionary->findByKey(DictionaryEntry::KEY_TYPE) as $entry) {
+                $this->labels[$entry->getValue()] = $entry->getLabel();
+            }
+        }
+
+        return $this->labels[$value] ?? mb_ucfirst($value);
+    }
+
+    #[\Override]
+    public function reset(): void
+    {
+        $this->labels = null;
     }
 }
 __KONIEC_PLIKU__
@@ -24204,6 +28196,8 @@ final class CreateDictionaryEntryCommand
         #[Assert\NotBlank(message: 'Podaj wartość.'), Assert\Length(max: 60)]
         #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'Wartość może zawierać tylko małe litery, cyfry i myślniki.')]
         public readonly string $value,
+        #[Assert\Length(max: 60, maxMessage: 'Nazwa może mieć najwyżej 60 znaków.')]
+        public readonly ?string $label = null,
     ) {
     }
 }
@@ -24219,9 +28213,6 @@ namespace App\Catalog\Dictionary\Application\CreateDictionaryEntry;
 use App\Catalog\Dictionary\Domain\Entity\DictionaryEntry;
 use App\Catalog\Dictionary\Domain\Repository\DictionaryEntryRepositoryInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
-use Symfony\Component\Validator\Exception\ValidationFailedException;
 
 #[AsMessageHandler(bus: 'command.bus')]
 final class CreateDictionaryEntryHandler
@@ -24232,13 +28223,46 @@ final class CreateDictionaryEntryHandler
 
     public function __invoke(CreateDictionaryEntryCommand $command): void
     {
-        if ($this->dictionary->exists($command->key, $command->value)) {
-            $message = 'Ta wartość już istnieje w słowniku.';
+        $this->dictionary->save(new DictionaryEntry($command->key, $command->value, $command->label));
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Dictionary/Application/CreateDictionaryEntry/CreateDictionaryEntryValidator.php')"
+cat > 'src/Catalog/Dictionary/Application/CreateDictionaryEntry/CreateDictionaryEntryValidator.php' <<'__KONIEC_PLIKU__'
+<?php
 
-            throw new ValidationFailedException($command, new ConstraintViolationList([new ConstraintViolation($message, null, [], $command, 'value', $command->value)]));
+declare(strict_types=1);
+
+namespace App\Catalog\Dictionary\Application\CreateDictionaryEntry;
+
+use App\Catalog\Dictionary\Domain\Repository\DictionaryEntryRepositoryInterface;
+use App\Shared\Application\Port\MessageValidatorInterface;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
+
+final class CreateDictionaryEntryValidator implements MessageValidatorInterface
+{
+    public function __construct(private readonly DictionaryEntryRepositoryInterface $dictionary)
+    {
+    }
+
+    #[\Override]
+    public static function messageClass(): string
+    {
+        return CreateDictionaryEntryCommand::class;
+    }
+
+    #[\Override]
+    public function validate(object $message): ConstraintViolationListInterface
+    {
+        \assert($message instanceof CreateDictionaryEntryCommand);
+        $violations = new ConstraintViolationList();
+        if ($this->dictionary->exists($message->key, $message->value)) {
+            $violations->add(new ConstraintViolation('Ta wartość już istnieje w słowniku.', null, [], $message, 'value', $message->value));
         }
 
-        $this->dictionary->save(new DictionaryEntry($command->key, $command->value));
+        return $violations;
     }
 }
 __KONIEC_PLIKU__
@@ -24323,7 +28347,6 @@ declare(strict_types=1);
 
 namespace App\Catalog\Dictionary\Application\ListDictionaryEntries;
 
-use App\Catalog\Dictionary\Application\TypeLabels\TypeLabels;
 use App\Catalog\Dictionary\Domain\Entity\DictionaryEntry;
 use App\Catalog\Dictionary\Domain\Repository\DictionaryEntryRepositoryInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -24341,7 +28364,7 @@ final class ListDictionaryEntriesHandler
     public function __invoke(ListDictionaryEntriesQuery $query): array
     {
         return array_map(
-            static fn (DictionaryEntry $e): DictionaryEntryDto => new DictionaryEntryDto($e->getId(), $e->getKey(), $e->getValue(), TypeLabels::label($e->getValue())),
+            static fn (DictionaryEntry $e): DictionaryEntryDto => new DictionaryEntryDto($e->getId(), $e->getKey(), $e->getValue(), $e->getLabel()),
             $this->dictionary->findByKey($query->key),
         );
     }
@@ -24359,32 +28382,6 @@ final class ListDictionaryEntriesQuery
 {
     public function __construct(public readonly string $key = 'type')
     {
-    }
-}
-__KONIEC_PLIKU__
-mkdir -p "$(dirname 'src/Catalog/Dictionary/Application/TypeLabels/TypeLabels.php')"
-cat > 'src/Catalog/Dictionary/Application/TypeLabels/TypeLabels.php' <<'__KONIEC_PLIKU__'
-<?php
-
-declare(strict_types=1);
-
-namespace App\Catalog\Dictionary\Application\TypeLabels;
-
-final class TypeLabels
-{
-    private const LABELS = [
-        'action' => 'Akcja',
-        'strategy' => 'Strategia',
-        'rpg' => 'RPG',
-        'roguelike' => 'Roguelike',
-        'platformer' => 'Platformówka',
-        'metroidvania' => 'Metroidvania',
-        'simulation' => 'Symulacja',
-    ];
-
-    public static function label(string $value): string
-    {
-        return self::LABELS[$value] ?? mb_ucfirst($value);
     }
 }
 __KONIEC_PLIKU__
@@ -24424,6 +28421,9 @@ class DictionaryEntry
         #[Assert\Length(max: 60)]
         #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'Wartość może zawierać tylko małe litery, cyfry i myślniki.')]
         private string $value,
+        #[ORM\Column(length: 60, nullable: true)]
+        #[Assert\Length(max: 60)]
+        private ?string $label = null,
     ) {
         $this->id = Uuid::v7();
     }
@@ -24441,6 +28441,11 @@ class DictionaryEntry
     public function getValue(): string
     {
         return $this->value;
+    }
+
+    public function getLabel(): string
+    {
+        return $this->label ?? mb_ucfirst($this->value);
     }
 }
 __KONIEC_PLIKU__
@@ -24597,8 +28602,9 @@ class DictionaryFixtures extends Fixture
     #[\Override]
     public function load(ObjectManager $manager): void
     {
-        foreach (['action', 'metroidvania', 'platformer', 'roguelike', 'rpg', 'simulation', 'strategy'] as $value) {
-            $manager->persist(new DictionaryEntry(DictionaryEntry::KEY_TYPE, $value));
+        $types = ['action' => 'Akcja', 'metroidvania' => 'Metroidvania', 'platformer' => 'Platformówka', 'roguelike' => 'Roguelike', 'rpg' => 'RPG', 'simulation' => 'Symulacja', 'strategy' => 'Strategia'];
+        foreach ($types as $value => $label) {
+            $manager->persist(new DictionaryEntry(DictionaryEntry::KEY_TYPE, $value, $label));
         }
 
         $manager->flush();
@@ -24741,7 +28747,7 @@ final class DictionaryController extends AbstractController
     public function add(Request $request): Response
     {
         try {
-            $this->commands->dispatch(new CreateDictionaryEntryCommand(DictionaryEntry::KEY_TYPE, trim($request->getPayload()->getString('value'))));
+            $this->commands->dispatch(new CreateDictionaryEntryCommand(DictionaryEntry::KEY_TYPE, trim($request->getPayload()->getString('value')), trim($request->getPayload()->getString('label')) ?: null));
             $this->addFlash('success', 'Dodano wartość do słownika.');
         } catch (ValidationFailedException $e) {
             foreach ($e->getViolations() as $violation) {
@@ -24769,6 +28775,70 @@ final class DictionaryController extends AbstractController
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/AddGameComment/AddGameCommentCommand.php')"
+cat > 'src/Catalog/Game/Application/AddGameComment/AddGameCommentCommand.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\AddGameComment;
+
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\Constraints as Assert;
+
+final class AddGameCommentCommand
+{
+    #[Assert\NotBlank(message: 'Treść komentarza nie może być pusta.')]
+    #[Assert\Length(max: 1000, maxMessage: 'Komentarz może mieć najwyżej 1000 znaków.')]
+    public readonly string $content;
+
+    public function __construct(
+        public readonly string $slug,
+        public readonly Uuid $authorId,
+        string $content,
+    ) {
+        $this->content = trim($content);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/AddGameComment/AddGameCommentHandler.php')"
+cat > 'src/Catalog/Game/Application/AddGameComment/AddGameCommentHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\AddGameComment;
+
+use App\Auth\Domain\Repository\UserRepositoryInterface;
+use App\Catalog\Game\Domain\Entity\GameComment;
+use App\Catalog\Game\Domain\Exception\GameNotFound;
+use App\Catalog\Game\Domain\Repository\GameCommentRepositoryInterface;
+use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Uid\Uuid;
+
+#[AsMessageHandler(bus: 'command.bus')]
+final class AddGameCommentHandler
+{
+    public function __construct(
+        private readonly GameRepositoryInterface $games,
+        private readonly UserRepositoryInterface $users,
+        private readonly GameCommentRepositoryInterface $comments,
+    ) {
+    }
+
+    public function __invoke(AddGameCommentCommand $command): Uuid
+    {
+        $game = $this->games->findBySlug($command->slug) ?? throw new GameNotFound();
+        $author = $this->users->findById($command->authorId) ?? throw new \DomainException('Nie znaleziono użytkownika.');
+
+        $comment = new GameComment($game, $author, $command->content);
+        $this->comments->save($comment);
+
+        return $comment->getId();
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Catalog/Game/Application/Common/GameDto.php')"
 cat > 'src/Catalog/Game/Application/Common/GameDto.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -24777,8 +28847,9 @@ declare(strict_types=1);
 
 namespace App\Catalog\Game\Application\Common;
 
-use App\Catalog\Dictionary\Application\TypeLabels\TypeLabels;
+use App\Catalog\Dictionary\Application\Common\TypeLabelResolver;
 use App\Catalog\Game\Domain\Entity\Game;
+use App\Catalog\Game\Domain\Entity\GameMedia;
 use Symfony\Component\Uid\Uuid;
 
 final class GameDto
@@ -24804,10 +28875,12 @@ final class GameDto
         public readonly bool $featured,
         public readonly Uuid $ownerId,
         public readonly string $ownerEmail,
+        /** @var list<array{id: string, type: string, path: string}> */
+        public readonly array $media,
     ) {
     }
 
-    public static function fromGame(Game $game): self
+    public static function fromGame(Game $game, TypeLabelResolver $labels): self
     {
         return new self(
             $game->getId(),
@@ -24817,7 +28890,7 @@ final class GameDto
             $game->getDescription(),
             $game->getDeveloper(),
             $game->getTypes(),
-            array_map(TypeLabels::label(...), $game->getTypes()),
+            array_map($labels->label(...), $game->getTypes()),
             $game->getTags(),
             $game->getReleaseDate()->format('Y-m-d'),
             $game->getCoverImage(),
@@ -24825,6 +28898,7 @@ final class GameDto
             $game->isFeatured(),
             $game->getOwner()->getId(),
             $game->getOwner()->getEmail(),
+            array_map(static fn (GameMedia $media): array => ['id' => $media->getId()->toRfc4122(), 'type' => $media->getType(), 'path' => $media->getPath()], $game->getMedia()),
         );
     }
 }
@@ -24843,8 +28917,9 @@ use Symfony\Component\Validator\Constraints as Assert;
 abstract class GameInput
 {
     /**
-     * @param list<string> $types
-     * @param list<string> $tags
+     * @param list<string>       $types
+     * @param list<string>       $tags
+     * @param list<\SplFileInfo> $media
      */
     public function __construct(
         #[Assert\NotBlank(message: 'Podaj tytuł.'), Assert\Length(max: 180)]
@@ -24877,7 +28952,60 @@ abstract class GameInput
             extensionsMessage: 'Okładka musi być plikiem PNG, JPEG, WebP lub SVG.',
         )]
         public readonly ?\SplFileInfo $coverImage = null,
+        #[Assert\All([new Assert\File(
+            maxSize: '15M',
+            mimeTypes: ['image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'video/webm'],
+            maxSizeMessage: 'Screen lub wideo może mieć najwyżej 15 MB.',
+            mimeTypesMessage: 'Dozwolone są pliki PNG, JPEG, WebP, MP4 i WebM.',
+        )])]
+        public readonly array $media = [],
+        /** @var list<string> identifiers of the media to delete */
+        #[Assert\All([new Assert\Uuid()])]
+        public readonly array $removedMedia = [],
     ) {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/Common/GameRules.php')"
+cat > 'src/Catalog/Game/Application/Common/GameRules.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\Common;
+
+use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
+
+/**
+ * The rules of a saved game that need the database.
+ */
+final class GameRules
+{
+    public const MAX_MEDIA = 8;
+
+    public function __construct(private readonly GameRepositoryInterface $games)
+    {
+    }
+
+    public function check(GameInput $input, ?Uuid $id): ConstraintViolationList
+    {
+        $violations = new ConstraintViolationList();
+        if ($this->games->slugExists($input->slug, $id ?? Uuid::v7())) {
+            $violations->add(new ConstraintViolation('Gra o tym adresie URL (slug) już istnieje.', null, [], $input, 'slug', $input->slug));
+        }
+
+        $kept = 0;
+        foreach ($id ? $this->games->findById($id)?->getMedia() ?? [] : [] as $media) {
+            $kept += \in_array($media->getId()->toRfc4122(), $input->removedMedia, true) ? 0 : 1;
+        }
+        if ($kept + \count($input->media) > self::MAX_MEDIA) {
+            $violations->add(new ConstraintViolation(\sprintf('Gra może mieć najwyżej %d screenów i filmów.', self::MAX_MEDIA), null, [], $input, 'media', null));
+        }
+
+        return $violations;
     }
 }
 __KONIEC_PLIKU__
@@ -24890,11 +29018,10 @@ declare(strict_types=1);
 namespace App\Catalog\Game\Application\Common;
 
 use App\Catalog\Game\Application\Port\CoverStorageInterface;
+use App\Catalog\Game\Application\Port\MediaStorageInterface;
 use App\Catalog\Game\Domain\Entity\Game;
+use App\Catalog\Game\Domain\Entity\GameMedia;
 use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
-use Symfony\Component\Validator\Exception\ValidationFailedException;
 
 /**
  * The part that creating and updating a game have in common.
@@ -24904,17 +29031,12 @@ final class GameWriter
     public function __construct(
         private readonly GameRepositoryInterface $games,
         private readonly CoverStorageInterface $covers,
+        private readonly MediaStorageInterface $mediaStorage,
     ) {
     }
 
     public function write(Game $game, GameInput $input): void
     {
-        if ($this->games->slugExists($input->slug, $game->getId())) {
-            $message = 'Gra o tym adresie URL (slug) już istnieje.';
-
-            throw new ValidationFailedException($input, new ConstraintViolationList([new ConstraintViolation($message, null, [], $input, 'slug', $input->slug)]));
-        }
-
         $game->setTitle($input->title)
             ->setSlug($input->slug)
             ->setTagline($input->tagline)
@@ -24930,12 +29052,27 @@ final class GameWriter
         $uploaded = $input->coverImage ? $this->covers->store($input->coverImage, $input->slug) : null;
         $game->setCoverImage($uploaded ?? ($previous ?: 'images/covers/default.svg'));
 
+        $removed = [];
+        foreach ($game->getMedia() as $media) {
+            if (\in_array($media->getId()->toRfc4122(), $input->removedMedia, true)) {
+                $game->removeMedia($media);
+                $removed[] = $media->getPath();
+            }
+        }
+
+        $stored = [];
         try {
+            foreach ($input->media as $file) {
+                $path = $this->mediaStorage->store($file, $game->getId()->toRfc4122());
+                $stored[] = $path;
+                $game->addMedia($path, preg_match('/\.(mp4|webm)$/', $path) ? GameMedia::VIDEO : GameMedia::IMAGE);
+            }
             $this->games->save($game);
         } catch (\Throwable $e) {
             if ($uploaded) {
                 $this->covers->delete($uploaded);
             }
+            array_map($this->mediaStorage->delete(...), $stored);
 
             throw $e;
         }
@@ -24943,6 +29080,7 @@ final class GameWriter
         if ($uploaded) {
             $this->covers->delete($previous);
         }
+        array_map($this->mediaStorage->delete(...), $removed);
     }
 }
 __KONIEC_PLIKU__
@@ -25000,6 +29138,39 @@ final class CreateGameHandler
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/CreateGame/CreateGameValidator.php')"
+cat > 'src/Catalog/Game/Application/CreateGame/CreateGameValidator.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\CreateGame;
+
+use App\Catalog\Game\Application\Common\GameRules;
+use App\Shared\Application\Port\MessageValidatorInterface;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
+
+final class CreateGameValidator implements MessageValidatorInterface
+{
+    public function __construct(private readonly GameRules $rules)
+    {
+    }
+
+    #[\Override]
+    public static function messageClass(): string
+    {
+        return CreateGameCommand::class;
+    }
+
+    #[\Override]
+    public function validate(object $message): ConstraintViolationListInterface
+    {
+        \assert($message instanceof CreateGameCommand);
+
+        return $this->rules->check($message, null);
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Catalog/Game/Application/DeleteGame/DeleteGameCommand.php')"
 cat > 'src/Catalog/Game/Application/DeleteGame/DeleteGameCommand.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -25029,6 +29200,8 @@ declare(strict_types=1);
 namespace App\Catalog\Game\Application\DeleteGame;
 
 use App\Catalog\Game\Application\Port\CoverStorageInterface;
+use App\Catalog\Game\Application\Port\MediaStorageInterface;
+use App\Catalog\Game\Domain\Entity\GameMedia;
 use App\Catalog\Game\Domain\Exception\AccessDenied;
 use App\Catalog\Game\Domain\Exception\GameNotFound;
 use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
@@ -25040,6 +29213,7 @@ final class DeleteGameHandler
     public function __construct(
         private readonly GameRepositoryInterface $games,
         private readonly CoverStorageInterface $covers,
+        private readonly MediaStorageInterface $mediaStorage,
     ) {
     }
 
@@ -25051,8 +29225,67 @@ final class DeleteGameHandler
         }
 
         $cover = $game->getCoverImage();
+        $media = array_map(static fn (GameMedia $item): string => $item->getPath(), $game->getMedia());
         $this->games->remove($game);
+        array_map($this->mediaStorage->delete(...), $media);
         $this->covers->delete($cover);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/DeleteGameComment/DeleteGameCommentCommand.php')"
+cat > 'src/Catalog/Game/Application/DeleteGameComment/DeleteGameCommentCommand.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\DeleteGameComment;
+
+use Symfony\Component\Uid\Uuid;
+
+final readonly class DeleteGameCommentCommand
+{
+    public function __construct(
+        public string $slug,
+        public Uuid $commentId,
+        public Uuid $userId,
+        public bool $isAdmin = false,
+    ) {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/DeleteGameComment/DeleteGameCommentHandler.php')"
+cat > 'src/Catalog/Game/Application/DeleteGameComment/DeleteGameCommentHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\DeleteGameComment;
+
+use App\Catalog\Game\Domain\Exception\AccessDenied;
+use App\Catalog\Game\Domain\Exception\CommentNotFound;
+use App\Catalog\Game\Domain\Repository\GameCommentRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'command.bus')]
+final class DeleteGameCommentHandler
+{
+    public function __construct(
+        private readonly GameCommentRepositoryInterface $comments,
+    ) {
+    }
+
+    public function __invoke(DeleteGameCommentCommand $command): void
+    {
+        $comment = $this->comments->findById($command->commentId) ?? throw new CommentNotFound();
+        if ($comment->getGame()->getSlug() !== $command->slug) {
+            throw new CommentNotFound();
+        }
+
+        if (!$command->isAdmin && !$comment->getAuthor()->getId()->equals($command->userId)) {
+            throw new AccessDenied('Nie możesz usunąć tego komentarza.');
+        }
+
+        $this->comments->remove($comment);
     }
 }
 __KONIEC_PLIKU__
@@ -25064,6 +29297,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Game\Application\GetGameById;
 
+use App\Catalog\Dictionary\Application\Common\TypeLabelResolver;
 use App\Catalog\Game\Application\Common\GameDto;
 use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -25071,15 +29305,17 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 #[AsMessageHandler(bus: 'query.bus')]
 final class GetGameByIdHandler
 {
-    public function __construct(private readonly GameRepositoryInterface $games)
-    {
+    public function __construct(
+        private readonly GameRepositoryInterface $games,
+        private readonly TypeLabelResolver $labels,
+    ) {
     }
 
     public function __invoke(GetGameByIdQuery $query): ?GameDto
     {
         $game = $this->games->findById($query->id);
 
-        return $game ? GameDto::fromGame($game) : null;
+        return $game ? GameDto::fromGame($game, $this->labels) : null;
     }
 }
 __KONIEC_PLIKU__
@@ -25141,6 +29377,294 @@ final class GetGameDetailsQuery
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/GetGameRating/GameRatingDto.php')"
+cat > 'src/Catalog/Game/Application/GetGameRating/GameRatingDto.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\GetGameRating;
+
+final readonly class GameRatingDto
+{
+    public function __construct(
+        public ?float $average = null,
+        public int $count = 0,
+        public ?int $userRating = null,
+    ) {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/GetGameRating/GetGameRatingHandler.php')"
+cat > 'src/Catalog/Game/Application/GetGameRating/GetGameRatingHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\GetGameRating;
+
+use App\Auth\Domain\Repository\UserRepositoryInterface;
+use App\Catalog\Game\Domain\Repository\GameRatingRepositoryInterface;
+use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'query.bus')]
+final class GetGameRatingHandler
+{
+    public function __construct(
+        private readonly GameRepositoryInterface $games,
+        private readonly UserRepositoryInterface $users,
+        private readonly GameRatingRepositoryInterface $ratings,
+    ) {
+    }
+
+    public function __invoke(GetGameRatingQuery $query): GameRatingDto
+    {
+        $game = $this->games->findBySlug($query->slug);
+        if (null === $game) {
+            return new GameRatingDto();
+        }
+
+        $summary = $this->ratings->summaryForGame($game);
+        $userRating = null;
+        if (null !== $query->userId) {
+            $user = $this->users->findById($query->userId);
+            if (null !== $user) {
+                $userRating = $this->ratings->findByGameAndUser($game, $user)?->getValue();
+            }
+        }
+
+        return new GameRatingDto($summary['average'], $summary['count'], $userRating);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/GetGameRating/GetGameRatingQuery.php')"
+cat > 'src/Catalog/Game/Application/GetGameRating/GetGameRatingQuery.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\GetGameRating;
+
+use Symfony\Component\Uid\Uuid;
+
+final readonly class GetGameRatingQuery
+{
+    public function __construct(
+        public string $slug,
+        public ?Uuid $userId = null,
+    ) {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/ListGameComments/GameCommentDto.php')"
+cat > 'src/Catalog/Game/Application/ListGameComments/GameCommentDto.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\ListGameComments;
+
+use App\Catalog\Game\Domain\Entity\GameComment;
+
+final readonly class GameCommentDto
+{
+    public function __construct(
+        public string $id,
+        public string $authorId,
+        public string $authorEmail,
+        public string $content,
+        public string $createdAt,
+        public string $createdAtDisplay,
+    ) {
+    }
+
+    public static function fromEntity(GameComment $comment): self
+    {
+        return new self(
+            $comment->getId()->toRfc4122(),
+            $comment->getAuthor()->getId()->toRfc4122(),
+            $comment->getAuthor()->getEmail(),
+            $comment->getContent(),
+            $comment->getCreatedAt()->format(DATE_ATOM),
+            $comment->getCreatedAt()->format('d.m.Y H:i'),
+        );
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/ListGameComments/ListGameCommentsHandler.php')"
+cat > 'src/Catalog/Game/Application/ListGameComments/ListGameCommentsHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\ListGameComments;
+
+use App\Catalog\Game\Domain\Repository\GameCommentRepositoryInterface;
+use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'query.bus')]
+final class ListGameCommentsHandler
+{
+    public function __construct(
+        private readonly GameRepositoryInterface $games,
+        private readonly GameCommentRepositoryInterface $comments,
+    ) {
+    }
+
+    /**
+     * @return list<GameCommentDto>
+     */
+    public function __invoke(ListGameCommentsQuery $query): array
+    {
+        $game = $this->games->findBySlug($query->slug);
+        if (null === $game) {
+            return [];
+        }
+
+        return array_map(GameCommentDto::fromEntity(...), $this->comments->findForGame($game));
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/ListGameComments/ListGameCommentsQuery.php')"
+cat > 'src/Catalog/Game/Application/ListGameComments/ListGameCommentsQuery.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\ListGameComments;
+
+final readonly class ListGameCommentsQuery
+{
+    public function __construct(
+        public string $slug,
+    ) {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/ListGameReports/GameReportDto.php')"
+cat > 'src/Catalog/Game/Application/ListGameReports/GameReportDto.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\ListGameReports;
+
+use App\Catalog\Game\Domain\Entity\GameReport;
+
+final readonly class GameReportDto
+{
+    public function __construct(
+        public string $id,
+        public string $gameSlug,
+        public string $gameTitle,
+        public string $reason,
+        public string $reasonLabel,
+        public string $description,
+        public string $contactEmail,
+        public ?string $reporterEmail,
+        public bool $resolved,
+        public string $createdAtDisplay,
+    ) {
+    }
+
+    public static function fromEntity(GameReport $report): self
+    {
+        return new self(
+            $report->getId()->toRfc4122(),
+            $report->getGame()->getSlug(),
+            $report->getGame()->getTitle(),
+            $report->getReason(),
+            $report->getReasonLabel(),
+            $report->getDescription(),
+            $report->getContactEmail(),
+            $report->getReporter()?->getEmail(),
+            $report->isResolved(),
+            $report->getCreatedAt()->format('d.m.Y H:i'),
+        );
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/ListGameReports/ListGameReportsHandler.php')"
+cat > 'src/Catalog/Game/Application/ListGameReports/ListGameReportsHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\ListGameReports;
+
+use App\Catalog\Game\Domain\Repository\GameReportRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'query.bus')]
+final class ListGameReportsHandler
+{
+    public function __construct(
+        private readonly GameReportRepositoryInterface $reports,
+    ) {
+    }
+
+    /**
+     * @return list<GameReportDto>
+     */
+    public function __invoke(ListGameReportsQuery $query): array
+    {
+        return array_map(GameReportDto::fromEntity(...), $this->reports->findAll());
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/ListGameReports/ListGameReportsQuery.php')"
+cat > 'src/Catalog/Game/Application/ListGameReports/ListGameReportsQuery.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\ListGameReports;
+
+final readonly class ListGameReportsQuery
+{
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/ListGameTags/ListGameTagsHandler.php')"
+cat > 'src/Catalog/Game/Application/ListGameTags/ListGameTagsHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\ListGameTags;
+
+use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'query.bus')]
+final class ListGameTagsHandler
+{
+    public function __construct(private readonly GameRepositoryInterface $games)
+    {
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function __invoke(ListGameTagsQuery $query): array
+    {
+        return $this->games->findTags();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/ListGameTags/ListGameTagsQuery.php')"
+cat > 'src/Catalog/Game/Application/ListGameTags/ListGameTagsQuery.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\ListGameTags;
+
+final class ListGameTagsQuery
+{
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Catalog/Game/Application/ListPanelGames/ListPanelGamesHandler.php')"
 cat > 'src/Catalog/Game/Application/ListPanelGames/ListPanelGamesHandler.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -25149,15 +29673,19 @@ declare(strict_types=1);
 
 namespace App\Catalog\Game\Application\ListPanelGames;
 
+use App\Catalog\Dictionary\Application\Common\TypeLabelResolver;
 use App\Catalog\Game\Application\Common\GameDto;
+use App\Catalog\Game\Domain\Entity\Game;
 use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
 #[AsMessageHandler(bus: 'query.bus')]
 final class ListPanelGamesHandler
 {
-    public function __construct(private readonly GameRepositoryInterface $games)
-    {
+    public function __construct(
+        private readonly GameRepositoryInterface $games,
+        private readonly TypeLabelResolver $labels,
+    ) {
     }
 
     /**
@@ -25165,7 +29693,7 @@ final class ListPanelGamesHandler
      */
     public function __invoke(ListPanelGamesQuery $query): array
     {
-        return array_map(GameDto::fromGame(...), $this->games->findForPanel($query->ownerId));
+        return array_map(fn (Game $game): GameDto => GameDto::fromGame($game, $this->labels), $this->games->findForPanel($query->ownerId));
     }
 }
 __KONIEC_PLIKU__
@@ -25207,6 +29735,243 @@ interface CoverStorageInterface
     public function delete(string $path): void;
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/Port/GameReportMailerInterface.php')"
+cat > 'src/Catalog/Game/Application/Port/GameReportMailerInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\Port;
+
+use App\Catalog\Game\Domain\Entity\GameReport;
+
+interface GameReportMailerInterface
+{
+    public function send(GameReport $report): void;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/Port/MediaStorageInterface.php')"
+cat > 'src/Catalog/Game/Application/Port/MediaStorageInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\Port;
+
+interface MediaStorageInterface
+{
+    /**
+     * @return string the path of the stored file
+     */
+    public function store(\SplFileInfo $file, string $directory): string;
+
+    public function delete(string $path): void;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/RateGame/RateGameCommand.php')"
+cat > 'src/Catalog/Game/Application/RateGame/RateGameCommand.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\RateGame;
+
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\Constraints as Assert;
+
+final class RateGameCommand
+{
+    #[Assert\Range(min: 1, max: 5, notInRangeMessage: 'Ocena musi być liczbą od 1 do 5.')]
+    public readonly int $value;
+
+    public function __construct(
+        public readonly string $slug,
+        public readonly Uuid $userId,
+        int $value,
+    ) {
+        $this->value = $value;
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/RateGame/RateGameHandler.php')"
+cat > 'src/Catalog/Game/Application/RateGame/RateGameHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\RateGame;
+
+use App\Auth\Domain\Repository\UserRepositoryInterface;
+use App\Catalog\Game\Domain\Entity\GameRating;
+use App\Catalog\Game\Domain\Exception\GameNotFound;
+use App\Catalog\Game\Domain\Repository\GameRatingRepositoryInterface;
+use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'command.bus')]
+final class RateGameHandler
+{
+    public function __construct(
+        private readonly GameRepositoryInterface $games,
+        private readonly UserRepositoryInterface $users,
+        private readonly GameRatingRepositoryInterface $ratings,
+    ) {
+    }
+
+    public function __invoke(RateGameCommand $command): void
+    {
+        $game = $this->games->findBySlug($command->slug) ?? throw new GameNotFound();
+        $user = $this->users->findById($command->userId) ?? throw new \DomainException('Nie znaleziono użytkownika.');
+
+        $rating = $this->ratings->findByGameAndUser($game, $user);
+        if (null === $rating) {
+            $rating = new GameRating($game, $user, $command->value);
+        } else {
+            $rating->setValue($command->value);
+        }
+
+        $this->ratings->save($rating);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/ReportGame/ReportGameCommand.php')"
+cat > 'src/Catalog/Game/Application/ReportGame/ReportGameCommand.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\ReportGame;
+
+use App\Catalog\Game\Domain\Entity\GameReport;
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\Constraints as Assert;
+
+final class ReportGameCommand
+{
+    #[Assert\NotBlank(message: 'Wybierz powód zgłoszenia.')]
+    #[Assert\Choice(choices: GameReport::REASON_KEYS, message: 'Wybierz powód zgłoszenia.')]
+    public readonly string $reason;
+
+    #[Assert\NotBlank(message: 'Opisz problem, który zgłaszasz.')]
+    #[Assert\Length(max: 4000, maxMessage: 'Opis zgłoszenia może mieć najwyżej 4000 znaków.')]
+    public readonly string $description;
+
+    #[Assert\NotBlank(message: 'Podaj adres e-mail do kontaktu.')]
+    #[Assert\Email(message: 'Podaj poprawny adres e-mail.')]
+    #[Assert\Length(max: 180, maxMessage: 'Adres e-mail jest za długi.')]
+    public readonly string $contactEmail;
+
+    public function __construct(
+        public readonly string $slug,
+        public readonly ?Uuid $reporterId,
+        string $reason,
+        string $description,
+        string $contactEmail,
+    ) {
+        $this->reason = trim($reason);
+        $this->description = trim($description);
+        $this->contactEmail = mb_strtolower(trim($contactEmail));
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/ReportGame/ReportGameHandler.php')"
+cat > 'src/Catalog/Game/Application/ReportGame/ReportGameHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\ReportGame;
+
+use App\Auth\Domain\Repository\UserRepositoryInterface;
+use App\Catalog\Game\Application\Port\GameReportMailerInterface;
+use App\Catalog\Game\Domain\Entity\GameReport;
+use App\Catalog\Game\Domain\Exception\GameNotFound;
+use App\Catalog\Game\Domain\Repository\GameReportRepositoryInterface;
+use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Uid\Uuid;
+
+#[AsMessageHandler(bus: 'command.bus')]
+final class ReportGameHandler
+{
+    public function __construct(
+        private readonly GameRepositoryInterface $games,
+        private readonly UserRepositoryInterface $users,
+        private readonly GameReportRepositoryInterface $reports,
+        private readonly GameReportMailerInterface $mailer,
+    ) {
+    }
+
+    public function __invoke(ReportGameCommand $command): Uuid
+    {
+        $game = $this->games->findBySlug($command->slug) ?? throw new GameNotFound();
+        $reporter = null;
+        if (null !== $command->reporterId) {
+            $reporter = $this->users->findById($command->reporterId) ?? throw new \DomainException('Nie znaleziono użytkownika.');
+        }
+
+        $report = new GameReport($game, $reporter, $command->reason, $command->description, $command->contactEmail);
+        $this->reports->save($report);
+        $this->mailer->send($report);
+
+        return $report->getId();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/ResolveGameReport/ResolveGameReportCommand.php')"
+cat > 'src/Catalog/Game/Application/ResolveGameReport/ResolveGameReportCommand.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\ResolveGameReport;
+
+use Symfony\Component\Uid\Uuid;
+
+final readonly class ResolveGameReportCommand
+{
+    public function __construct(
+        public Uuid $reportId,
+        public bool $isAdmin,
+    ) {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/ResolveGameReport/ResolveGameReportHandler.php')"
+cat > 'src/Catalog/Game/Application/ResolveGameReport/ResolveGameReportHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\ResolveGameReport;
+
+use App\Catalog\Game\Domain\Exception\AccessDenied;
+use App\Catalog\Game\Domain\Exception\ReportNotFound;
+use App\Catalog\Game\Domain\Repository\GameReportRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'command.bus')]
+final class ResolveGameReportHandler
+{
+    public function __construct(
+        private readonly GameReportRepositoryInterface $reports,
+    ) {
+    }
+
+    public function __invoke(ResolveGameReportCommand $command): void
+    {
+        if (!$command->isAdmin) {
+            throw new AccessDenied('Tylko administrator może obsłużyć zgłoszenie.');
+        }
+
+        $report = $this->reports->findById($command->reportId) ?? throw new ReportNotFound();
+        if (!$report->isResolved()) {
+            $report->resolve(new \DateTimeImmutable());
+            $this->reports->save($report);
+        }
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Catalog/Game/Application/SearchCatalog/SearchCatalogHandler.php')"
 cat > 'src/Catalog/Game/Application/SearchCatalog/SearchCatalogHandler.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -25215,7 +29980,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Game\Application\SearchCatalog;
 
-use App\Catalog\Dictionary\Application\TypeLabels\TypeLabels;
+use App\Catalog\Dictionary\Application\Common\TypeLabelResolver;
 use App\Catalog\Dictionary\Domain\Entity\DictionaryEntry;
 use App\Catalog\Dictionary\Domain\Repository\DictionaryEntryRepositoryInterface;
 use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
@@ -25227,6 +29992,7 @@ final class SearchCatalogHandler
     public function __construct(
         private readonly GameRepositoryInterface $games,
         private readonly DictionaryEntryRepositoryInterface $dictionary,
+        private readonly TypeLabelResolver $labels,
     ) {
     }
 
@@ -25235,7 +30001,7 @@ final class SearchCatalogHandler
         $result = $this->games->searchCatalog($query->q, $query->type, $query->sort, $query->page);
         $counts = $this->games->countByType();
         $types = array_map(
-            static fn (string $value): array => ['value' => $value, 'label' => TypeLabels::label($value), 'count' => $counts[$value] ?? 0],
+            fn (string $value): array => ['value' => $value, 'label' => $this->labels->label($value), 'count' => $counts[$value] ?? 0],
             $this->dictionary->findValues(DictionaryEntry::KEY_TYPE),
         );
         usort($types, static fn (array $a, array $b): int => strcasecmp($a['label'], $b['label']));
@@ -25342,6 +30108,39 @@ final class UpdateGameHandler
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Application/UpdateGame/UpdateGameValidator.php')"
+cat > 'src/Catalog/Game/Application/UpdateGame/UpdateGameValidator.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Application\UpdateGame;
+
+use App\Catalog\Game\Application\Common\GameRules;
+use App\Shared\Application\Port\MessageValidatorInterface;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
+
+final class UpdateGameValidator implements MessageValidatorInterface
+{
+    public function __construct(private readonly GameRules $rules)
+    {
+    }
+
+    #[\Override]
+    public static function messageClass(): string
+    {
+        return UpdateGameCommand::class;
+    }
+
+    #[\Override]
+    public function validate(object $message): ConstraintViolationListInterface
+    {
+        \assert($message instanceof UpdateGameCommand);
+
+        return $this->rules->check($message, $message->id);
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Catalog/Game/Domain/Entity/Game.php')"
 cat > 'src/Catalog/Game/Domain/Entity/Game.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -25352,6 +30151,8 @@ namespace App\Catalog\Game\Domain\Entity;
 
 use App\Auth\Domain\Entity\User;
 use App\Catalog\Dictionary\Domain\Validation\DictionaryTypes;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
@@ -25433,8 +30234,16 @@ class Game
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $createdAt;
 
+    /**
+     * @var Collection<int, GameMedia>
+     */
+    #[ORM\OneToMany(targetEntity: GameMedia::class, mappedBy: 'game', cascade: ['persist'], orphanRemoval: true)]
+    #[ORM\OrderBy(['id' => 'ASC'])]
+    private Collection $media;
+
     public function __construct()
     {
+        $this->media = new ArrayCollection();
         $this->id = Uuid::v7();
         $this->releaseDate = new \DateTimeImmutable('today');
         $this->createdAt = new \DateTimeImmutable();
@@ -25613,9 +30422,382 @@ class Game
         return $this;
     }
 
+    /**
+     * @return list<GameMedia>
+     */
+    public function getMedia(): array
+    {
+        return array_values($this->media->toArray());
+    }
+
+    public function addMedia(string $path, string $type): void
+    {
+        $this->media->add(new GameMedia($this, $path, $type));
+    }
+
+    public function removeMedia(GameMedia $media): void
+    {
+        $this->media->removeElement($media);
+    }
+
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Domain/Entity/GameComment.php')"
+cat > 'src/Catalog/Game/Domain/Entity/GameComment.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Domain\Entity;
+
+use App\Auth\Domain\Entity\User;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\Constraints as Assert;
+
+#[ORM\Entity]
+#[ORM\Table(name: 'game_comments')]
+class GameComment
+{
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    private Game $game;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    private User $author;
+
+    #[ORM\Column(type: 'text')]
+    #[Assert\NotBlank(message: 'Treść komentarza nie może być pusta.')]
+    #[Assert\Length(max: 1000, maxMessage: 'Komentarz może mieć najwyżej 1000 znaków.')]
+    private string $content;
+
+    #[ORM\Column(type: 'datetime_immutable')]
+    private \DateTimeImmutable $createdAt;
+
+    public function __construct(Game $game, User $author, string $content, ?\DateTimeImmutable $createdAt = null)
+    {
+        $this->id = Uuid::v7();
+        $this->game = $game;
+        $this->author = $author;
+        $this->content = $content;
+        $this->createdAt = $createdAt ?? new \DateTimeImmutable();
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getGame(): Game
+    {
+        return $this->game;
+    }
+
+    public function getAuthor(): User
+    {
+        return $this->author;
+    }
+
+    public function getContent(): string
+    {
+        return $this->content;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function isOwnedBy(User $user): bool
+    {
+        return $this->author->getId()->equals($user->getId());
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Domain/Entity/GameMedia.php')"
+cat > 'src/Catalog/Game/Domain/Entity/GameMedia.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Domain\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * A screenshot or a video of a game. The file itself is in the object storage.
+ */
+#[ORM\Entity]
+#[ORM\Table(name: 'game_media')]
+class GameMedia
+{
+    public const IMAGE = 'image';
+    public const VIDEO = 'video';
+
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    public function __construct(
+        #[ORM\ManyToOne(inversedBy: 'media')]
+        #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+        private Game $game,
+        #[ORM\Column(length: 255)]
+        private string $path,
+        #[ORM\Column(length: 10)]
+        private string $type,
+    ) {
+        $this->id = Uuid::v7();
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getGame(): Game
+    {
+        return $this->game;
+    }
+
+    public function getPath(): string
+    {
+        return $this->path;
+    }
+
+    public function getType(): string
+    {
+        return $this->type;
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Domain/Entity/GameRating.php')"
+cat > 'src/Catalog/Game/Domain/Entity/GameRating.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Domain\Entity;
+
+use App\Auth\Domain\Entity\User;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\Constraints as Assert;
+
+#[ORM\Entity]
+#[ORM\Table(name: 'game_ratings')]
+#[ORM\UniqueConstraint(name: 'uniq_game_rating_user', columns: ['game_id', 'user_id'])]
+class GameRating
+{
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    private Game $game;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    private User $user;
+
+    #[ORM\Column]
+    #[Assert\Range(min: 1, max: 5, notInRangeMessage: 'Ocena musi być liczbą od 1 do 5.')]
+    private int $value;
+
+    #[ORM\Column(type: 'datetime_immutable')]
+    private \DateTimeImmutable $createdAt;
+
+    public function __construct(Game $game, User $user, int $value, ?\DateTimeImmutable $createdAt = null)
+    {
+        $this->id = Uuid::v7();
+        $this->game = $game;
+        $this->user = $user;
+        $this->value = $value;
+        $this->createdAt = $createdAt ?? new \DateTimeImmutable();
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getGame(): Game
+    {
+        return $this->game;
+    }
+
+    public function getUser(): User
+    {
+        return $this->user;
+    }
+
+    public function getValue(): int
+    {
+        return $this->value;
+    }
+
+    public function setValue(int $value): static
+    {
+        $this->value = $value;
+
+        return $this;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Domain/Entity/GameReport.php')"
+cat > 'src/Catalog/Game/Domain/Entity/GameReport.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Domain\Entity;
+
+use App\Auth\Domain\Entity\User;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\Constraints as Assert;
+
+#[ORM\Entity]
+#[ORM\Table(name: 'game_reports')]
+class GameReport
+{
+    public const REASONS = [
+        'blad' => 'Błędne dane gry',
+        'niedzialajacy-link' => 'Nie działa link',
+        'nielegalna-tresc' => 'Nielegalna treść',
+        'inne' => 'Inny powód',
+    ];
+
+    public const REASON_KEYS = ['blad', 'niedzialajacy-link', 'nielegalna-tresc', 'inne'];
+
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    private Game $game;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?User $reporter = null;
+
+    #[ORM\Column(length: 60)]
+    #[Assert\NotBlank]
+    #[Assert\Choice(choices: self::REASON_KEYS)]
+    private string $reason;
+
+    #[ORM\Column(type: 'text')]
+    #[Assert\NotBlank(message: 'Opisz problem, który zgłaszasz.')]
+    #[Assert\Length(max: 4000, maxMessage: 'Opis zgłoszenia może mieć najwyżej 4000 znaków.')]
+    private string $description;
+
+    #[ORM\Column(length: 180)]
+    #[Assert\NotBlank(message: 'Podaj adres e-mail do kontaktu.')]
+    #[Assert\Email(message: 'Podaj poprawny adres e-mail.')]
+    #[Assert\Length(max: 180)]
+    private string $contactEmail;
+
+    #[ORM\Column]
+    private bool $resolved = false;
+
+    #[ORM\Column(type: 'datetime_immutable')]
+    private \DateTimeImmutable $createdAt;
+
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $resolvedAt = null;
+
+    public function __construct(
+        Game $game,
+        ?User $reporter,
+        string $reason,
+        string $description,
+        string $contactEmail,
+        ?\DateTimeImmutable $createdAt = null,
+    ) {
+        $this->id = Uuid::v7();
+        $this->game = $game;
+        $this->reporter = $reporter;
+        $this->reason = $reason;
+        $this->description = $description;
+        $this->contactEmail = $contactEmail;
+        $this->createdAt = $createdAt ?? new \DateTimeImmutable();
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getGame(): Game
+    {
+        return $this->game;
+    }
+
+    public function getReporter(): ?User
+    {
+        return $this->reporter;
+    }
+
+    public function getReason(): string
+    {
+        return $this->reason;
+    }
+
+    public function getReasonLabel(): string
+    {
+        return self::REASONS[$this->reason] ?? $this->reason;
+    }
+
+    public function getDescription(): string
+    {
+        return $this->description;
+    }
+
+    public function getContactEmail(): string
+    {
+        return $this->contactEmail;
+    }
+
+    public function isResolved(): bool
+    {
+        return $this->resolved;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function getResolvedAt(): ?\DateTimeImmutable
+    {
+        return $this->resolvedAt;
+    }
+
+    public function resolve(\DateTimeImmutable $at): void
+    {
+        $this->resolved = true;
+        $this->resolvedAt = $at;
     }
 }
 __KONIEC_PLIKU__
@@ -25629,9 +30811,25 @@ namespace App\Catalog\Game\Domain\Exception;
 
 final class AccessDenied extends \DomainException
 {
+    public function __construct(string $message = 'Brak uprawnień do tej gry.')
+    {
+        parent::__construct($message);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Domain/Exception/CommentNotFound.php')"
+cat > 'src/Catalog/Game/Domain/Exception/CommentNotFound.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Domain\Exception;
+
+final class CommentNotFound extends \DomainException
+{
     public function __construct()
     {
-        parent::__construct('Brak uprawnień do tej gry.');
+        parent::__construct('Nie znaleziono komentarza.');
     }
 }
 __KONIEC_PLIKU__
@@ -25649,6 +30847,95 @@ final class GameNotFound extends \DomainException
     {
         parent::__construct('Nie znaleziono gry.');
     }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Domain/Exception/ReportNotFound.php')"
+cat > 'src/Catalog/Game/Domain/Exception/ReportNotFound.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Domain\Exception;
+
+final class ReportNotFound extends \DomainException
+{
+    public function __construct()
+    {
+        parent::__construct('Nie znaleziono zgłoszenia.');
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Domain/Repository/GameCommentRepositoryInterface.php')"
+cat > 'src/Catalog/Game/Domain/Repository/GameCommentRepositoryInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Domain\Repository;
+
+use App\Catalog\Game\Domain\Entity\Game;
+use App\Catalog\Game\Domain\Entity\GameComment;
+use Symfony\Component\Uid\Uuid;
+
+interface GameCommentRepositoryInterface
+{
+    /**
+     * @return list<GameComment>
+     */
+    public function findForGame(Game $game): array;
+
+    public function findById(Uuid $id): ?GameComment;
+
+    public function save(GameComment $comment): void;
+
+    public function remove(GameComment $comment): void;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Domain/Repository/GameRatingRepositoryInterface.php')"
+cat > 'src/Catalog/Game/Domain/Repository/GameRatingRepositoryInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Domain\Repository;
+
+use App\Auth\Domain\Entity\User;
+use App\Catalog\Game\Domain\Entity\Game;
+use App\Catalog\Game\Domain\Entity\GameRating;
+
+interface GameRatingRepositoryInterface
+{
+    public function findByGameAndUser(Game $game, User $user): ?GameRating;
+
+    /**
+     * @return array{average: float|null, count: int}
+     */
+    public function summaryForGame(Game $game): array;
+
+    public function save(GameRating $rating): void;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Domain/Repository/GameReportRepositoryInterface.php')"
+cat > 'src/Catalog/Game/Domain/Repository/GameReportRepositoryInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Domain\Repository;
+
+use App\Catalog\Game\Domain\Entity\GameReport;
+use Symfony\Component\Uid\Uuid;
+
+interface GameReportRepositoryInterface
+{
+    /**
+     * @return list<GameReport>
+     */
+    public function findAll(): array;
+
+    public function findById(Uuid $id): ?GameReport;
+
+    public function save(GameReport $report): void;
 }
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Catalog/Game/Domain/Repository/GameRepositoryInterface.php')"
@@ -25673,6 +30960,11 @@ interface GameRepositoryInterface
      * @return array<string, int>
      */
     public function countByType(): array;
+
+    /**
+     * @return list<string> every tag used by a game, without duplicates, in alphabetical order
+     */
+    public function findTags(): array;
 
     /**
      * @return list<Game>
@@ -25897,9 +31189,335 @@ class AppFixtures extends Fixture implements DependentFixtureInterface
                 ->setFeatured($data['featured']);
 
             $manager->persist($game);
+            $this->addReference('game-'.$data['slug'], $game);
         }
 
         $manager->flush();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Infrastructure/DataFixtures/CommunityFixtures.php')"
+cat > 'src/Catalog/Game/Infrastructure/DataFixtures/CommunityFixtures.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Infrastructure\DataFixtures;
+
+use App\Auth\Domain\Entity\User;
+use App\Auth\Infrastructure\DataFixtures\UserFixtures;
+use App\Catalog\Game\Domain\Entity\Game;
+use App\Catalog\Game\Domain\Entity\GameComment;
+use App\Catalog\Game\Domain\Entity\GameRating;
+use App\Catalog\Game\Domain\Entity\GameReport;
+use Doctrine\Bundle\FixturesBundle\Fixture;
+use Doctrine\Common\DataFixtures\DependentFixtureInterface;
+use Doctrine\Persistence\ObjectManager;
+
+class CommunityFixtures extends Fixture implements DependentFixtureInterface
+{
+    #[\Override]
+    public function getDependencies(): array
+    {
+        return [UserFixtures::class, AppFixtures::class];
+    }
+
+    #[\Override]
+    public function load(ObjectManager $manager): void
+    {
+        $admin = $this->getReference('admin@poziomjeden.pl', User::class);
+        $dev = $this->getReference('dev@poziomjeden.pl', User::class);
+        $dev2 = $this->getReference('dev2@poziomjeden.pl', User::class);
+
+        $hollowKnight = $this->getReference('game-hollow-knight', Game::class);
+        $celeste = $this->getReference('game-celeste', Game::class);
+
+        $manager->persist(new GameRating($hollowKnight, $dev, 5, new \DateTimeImmutable('2026-12-10 10:00:00')));
+        $manager->persist(new GameRating($hollowKnight, $dev2, 4, new \DateTimeImmutable('2026-12-11 10:00:00')));
+        $manager->persist(new GameRating($celeste, $admin, 5, new \DateTimeImmutable('2026-12-12 10:00:00')));
+
+        $manager->persist(new GameComment(
+            $hollowKnight,
+            $dev,
+            'Świetna atmosfera i precyzyjna walka. Polecam każdemu fanowi metroidvanii.',
+            new \DateTimeImmutable('2026-12-20 12:00:00'),
+        ));
+        $manager->persist(new GameComment(
+            $hollowKnight,
+            $dev2,
+            'Ścieżka dźwiękowa robi ogromne wrażenie, zwłaszcza podczas walk z bossami.',
+            new \DateTimeImmutable('2026-12-21 15:30:00'),
+        ));
+
+        $manager->persist(new GameReport(
+            $celeste,
+            null,
+            'blad',
+            'W opisie przydałaby się informacja o trybie pomocniczym na stronie gry.',
+            'gosc@example.com',
+            new \DateTimeImmutable('2026-12-22 08:15:00'),
+        ));
+
+        $resolved = new GameReport(
+            $hollowKnight,
+            $dev,
+            'niedzialajacy-link',
+            'Sprawdzono odnośnik do sklepu i działa poprawnie.',
+            'dev@poziomjeden.pl',
+            new \DateTimeImmutable('2026-12-15 09:00:00'),
+        );
+        $resolved->resolve(new \DateTimeImmutable('2026-12-16 09:00:00'));
+        $manager->persist($resolved);
+
+        $manager->flush();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Infrastructure/DataFixtures/MediaFixtures.php')"
+cat > 'src/Catalog/Game/Infrastructure/DataFixtures/MediaFixtures.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Infrastructure\DataFixtures;
+
+use App\Catalog\Game\Application\Port\MediaStorageInterface;
+use App\Catalog\Game\Domain\Entity\Game;
+use App\Catalog\Game\Domain\Entity\GameMedia;
+use Doctrine\Bundle\FixturesBundle\Fixture;
+use Doctrine\Common\DataFixtures\DependentFixtureInterface;
+use Doctrine\Persistence\ObjectManager;
+
+class MediaFixtures extends Fixture implements DependentFixtureInterface
+{
+    public function __construct(private readonly MediaStorageInterface $storage)
+    {
+    }
+
+    #[\Override]
+    public function getDependencies(): array
+    {
+        return [AppFixtures::class];
+    }
+
+    #[\Override]
+    public function load(ObjectManager $manager): void
+    {
+        $game = $this->getReference('game-hollow-knight', Game::class);
+
+        // Plain colour images stand in for screenshots.
+        foreach ([[40, 60, 110], [90, 40, 100]] as [$red, $green, $blue]) {
+            $file = (string) tempnam(sys_get_temp_dir(), 'screen');
+            $image = imagecreatetruecolor(640, 360) ?: throw new \RuntimeException('Cannot create an image.');
+            imagefill($image, 0, 0, (int) imagecolorallocate($image, $red, $green, $blue));
+            imagepng($image, $file);
+            $game->addMedia($this->storage->store(new \SplFileInfo($file), $game->getId()->toRfc4122()), GameMedia::IMAGE);
+            unlink($file);
+        }
+
+        $manager->flush();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Infrastructure/Mail/SymfonyGameReportMailer.php')"
+cat > 'src/Catalog/Game/Infrastructure/Mail/SymfonyGameReportMailer.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Infrastructure\Mail;
+
+use App\Catalog\Game\Application\Port\GameReportMailerInterface;
+use App\Catalog\Game\Domain\Entity\GameReport;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Email;
+
+final class SymfonyGameReportMailer implements GameReportMailerInterface
+{
+    public function __construct(
+        private readonly MailerInterface $mailer,
+        #[Autowire(env: 'SUPPORT_EMAIL')]
+        private readonly string $supportEmail,
+    ) {
+    }
+
+    #[\Override]
+    public function send(GameReport $report): void
+    {
+        $game = $report->getGame();
+        $reporter = $report->getReporter();
+
+        $text = sprintf(
+            "Zgłoszenie gry: %s (%s)\nPowód: %s\nE-mail kontaktowy: %s\nZgłaszający: %s\n\nOpis:\n%s\n",
+            $game->getTitle(),
+            $game->getSlug(),
+            $report->getReasonLabel(),
+            $report->getContactEmail(),
+            $reporter?->getEmail() ?? 'gość',
+            $report->getDescription(),
+        );
+
+        $this->mailer->send(
+            (new Email())
+                ->to($this->supportEmail)
+                ->replyTo($report->getContactEmail())
+                ->subject('Zgłoszenie gry: '.$game->getTitle())
+                ->text($text),
+        );
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Infrastructure/Persistence/Doctrine/GameCommentRepository.php')"
+cat > 'src/Catalog/Game/Infrastructure/Persistence/Doctrine/GameCommentRepository.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Infrastructure\Persistence\Doctrine;
+
+use App\Catalog\Game\Domain\Entity\Game;
+use App\Catalog\Game\Domain\Entity\GameComment;
+use App\Catalog\Game\Domain\Repository\GameCommentRepositoryInterface;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * @extends ServiceEntityRepository<GameComment>
+ */
+class GameCommentRepository extends ServiceEntityRepository implements GameCommentRepositoryInterface
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, GameComment::class);
+    }
+
+    #[\Override]
+    public function findForGame(Game $game): array
+    {
+        return $this->findBy(['game' => $game], ['createdAt' => 'ASC']);
+    }
+
+    #[\Override]
+    public function findById(Uuid $id): ?GameComment
+    {
+        return $this->find($id);
+    }
+
+    #[\Override]
+    public function save(GameComment $comment): void
+    {
+        $this->getEntityManager()->persist($comment);
+        $this->getEntityManager()->flush();
+    }
+
+    #[\Override]
+    public function remove(GameComment $comment): void
+    {
+        $this->getEntityManager()->remove($comment);
+        $this->getEntityManager()->flush();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Infrastructure/Persistence/Doctrine/GameRatingRepository.php')"
+cat > 'src/Catalog/Game/Infrastructure/Persistence/Doctrine/GameRatingRepository.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Infrastructure\Persistence\Doctrine;
+
+use App\Auth\Domain\Entity\User;
+use App\Catalog\Game\Domain\Entity\Game;
+use App\Catalog\Game\Domain\Entity\GameRating;
+use App\Catalog\Game\Domain\Repository\GameRatingRepositoryInterface;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+
+/**
+ * @extends ServiceEntityRepository<GameRating>
+ */
+class GameRatingRepository extends ServiceEntityRepository implements GameRatingRepositoryInterface
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, GameRating::class);
+    }
+
+    #[\Override]
+    public function findByGameAndUser(Game $game, User $user): ?GameRating
+    {
+        return $this->findOneBy(['game' => $game, 'user' => $user]);
+    }
+
+    #[\Override]
+    public function summaryForGame(Game $game): array
+    {
+        /** @var array{average: string|float|int|null, total: int|string} $row */
+        $row = $this->createQueryBuilder('r')
+            ->select('AVG(r.value) AS average', 'COUNT(r.id) AS total')
+            ->andWhere('r.game = :game')
+            ->setParameter('game', $game->getId(), UuidType::NAME)
+            ->getQuery()
+            ->getSingleResult();
+
+        return [
+            'average' => null === $row['average'] ? null : round((float) $row['average'], 1),
+            'count' => (int) $row['total'],
+        ];
+    }
+
+    #[\Override]
+    public function save(GameRating $rating): void
+    {
+        $this->getEntityManager()->persist($rating);
+        $this->getEntityManager()->flush();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Infrastructure/Persistence/Doctrine/GameReportRepository.php')"
+cat > 'src/Catalog/Game/Infrastructure/Persistence/Doctrine/GameReportRepository.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Infrastructure\Persistence\Doctrine;
+
+use App\Catalog\Game\Domain\Entity\GameReport;
+use App\Catalog\Game\Domain\Repository\GameReportRepositoryInterface;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * @extends ServiceEntityRepository<GameReport>
+ */
+class GameReportRepository extends ServiceEntityRepository implements GameReportRepositoryInterface
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, GameReport::class);
+    }
+
+    #[\Override]
+    public function findAll(): array
+    {
+        return $this->findBy([], ['createdAt' => 'DESC']);
+    }
+
+    #[\Override]
+    public function findById(Uuid $id): ?GameReport
+    {
+        return $this->find($id);
+    }
+
+    #[\Override]
+    public function save(GameReport $report): void
+    {
+        $this->getEntityManager()->persist($report);
+        $this->getEntityManager()->flush();
     }
 }
 __KONIEC_PLIKU__
@@ -25999,6 +31617,16 @@ class GameRepository extends ServiceEntityRepository implements GameRepositoryIn
         $rows = $this->createQueryBuilder('g')->select('g.types')->getQuery()->getArrayResult();
 
         return array_count_values(array_merge([], ...array_column($rows, 'types')));
+    }
+
+    #[\Override]
+    public function findTags(): array
+    {
+        $rows = $this->createQueryBuilder('g')->select('g.tags')->getQuery()->getArrayResult();
+        $tags = array_values(array_unique(array_merge([], ...array_column($rows, 'tags'))));
+        usort($tags, strnatcasecmp(...));
+
+        return $tags;
     }
 
     /**
@@ -26210,7 +31838,10 @@ final class LocalCoverStorage implements CoverStorageInterface
         }
 
         $path = \sprintf('%s/%s-%s.%s', self::DIRECTORY, $slug, bin2hex(random_bytes(6)), $extension);
-        if (!copy($file->getPathname(), $this->publicDir.'/'.$path)) {
+        // The source is an uploaded file and the slug of the target name is validated.
+        /** @psalm-suppress TaintedFile */
+        $copied = copy($file->getPathname(), $this->publicDir.'/'.$path);
+        if (!$copied) {
             throw new \RuntimeException('Cannot save the cover.');
         }
 
@@ -26226,8 +31857,69 @@ final class LocalCoverStorage implements CoverStorageInterface
 
         $file = $this->publicDir.'/'.self::DIRECTORY.'/'.basename($path);
         if (is_file($file)) {
-            unlink($file);
+            // basename() keeps the file inside the covers directory.
+            /** @psalm-suppress TaintedFile */
+            $removed = unlink($file);
+            if (!$removed) {
+                throw new \RuntimeException('Cannot delete the cover.');
+            }
         }
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Infrastructure/Storage/S3MediaStorage.php')"
+cat > 'src/Catalog/Game/Infrastructure/Storage/S3MediaStorage.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Infrastructure\Storage;
+
+use App\Catalog\Game\Application\Port\MediaStorageInterface;
+use AsyncAws\S3\S3Client;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Mime\MimeTypesInterface;
+
+final class S3MediaStorage implements MediaStorageInterface
+{
+    private const EXTENSIONS = [
+        'image/png' => 'png',
+        'image/jpeg' => 'jpg',
+        'image/webp' => 'webp',
+        'video/mp4' => 'mp4',
+        'video/webm' => 'webm',
+    ];
+
+    public function __construct(
+        private readonly S3Client $s3,
+        private readonly MimeTypesInterface $mimeTypes,
+        #[Autowire(env: 'S3_BUCKET')]
+        private readonly string $bucket,
+    ) {
+    }
+
+    #[\Override]
+    public function store(\SplFileInfo $file, string $directory): string
+    {
+        // The type and the extension come from the content, never from the client.
+        $mimeType = (string) $this->mimeTypes->guessMimeType($file->getPathname());
+        $extension = self::EXTENSIONS[$mimeType] ?? throw new \InvalidArgumentException('Unsupported media type.');
+        $path = \sprintf('%s/%s.%s', $directory, bin2hex(random_bytes(8)), $extension);
+
+        if (!$this->s3->bucketExists(['Bucket' => $this->bucket])->isSuccess()) {
+            $this->s3->createBucket(['Bucket' => $this->bucket])->resolve();
+        }
+
+        $body = fopen($file->getPathname(), 'r') ?: throw new \RuntimeException('Cannot read the uploaded file.');
+        $this->s3->putObject(['Bucket' => $this->bucket, 'Key' => $path, 'Body' => $body, 'ContentType' => $mimeType])->resolve();
+
+        return $path;
+    }
+
+    #[\Override]
+    public function delete(string $path): void
+    {
+        $this->s3->deleteObject(['Bucket' => $this->bucket, 'Key' => $path])->resolve();
     }
 }
 __KONIEC_PLIKU__
@@ -26475,7 +32167,12 @@ declare(strict_types=1);
 namespace App\Catalog\Game\Presentation\Controller;
 
 use App\Catalog\Dictionary\Application\ListDictionaryEntries\ListDictionaryEntriesQuery;
+use App\Catalog\Game\Application\ListGameReports\ListGameReportsQuery;
 use App\Catalog\Game\Application\ListPanelGames\ListPanelGamesQuery;
+use App\Catalog\Game\Application\ResolveGameReport\ResolveGameReportCommand;
+use App\Catalog\Game\Domain\Exception\ReportNotFound;
+use App\Shared\Application\Port\AdminSettingsProviderInterface;
+use App\Shared\Application\Port\CommandBusInterface;
 use App\Shared\Application\Port\QueryBusInterface;
 use App\Shared\Presentation\LayoutProps;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -26483,16 +32180,20 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
+use Symfony\Component\Uid\Uuid;
 
 final class AdminController extends AbstractController
 {
     public function __construct(
         private readonly QueryBusInterface $queries,
+        private readonly CommandBusInterface $commands,
     ) {
     }
 
     #[Route('/admin', name: 'admin_index', methods: ['GET'])]
-    public function index(Request $request, PanelProps $props, LayoutProps $layout): Response
+    public function index(Request $request, PanelProps $props, AdminSettingsProviderInterface $settings, LayoutProps $layout): Response
     {
         $session = $request->getSession();
         $flashes = $session instanceof FlashBagAwareSessionInterface ? $session->getFlashBag()->all() : [];
@@ -26502,8 +32203,131 @@ final class AdminController extends AbstractController
             'props' => $layout->build('Panel administratora — Poziom Jeden')
                 + $props->manager($this->queries->ask(new ListPanelGamesQuery()), true)
                 + $props->dictionary($this->queries->ask(new ListDictionaryEntriesQuery()))
+                + $props->reports($this->queries->ask(new ListGameReportsQuery()))
+                + $settings->adminProps()
                 + ['flashes' => $flashes],
         ]);
+    }
+
+    #[Route('/admin/zgloszenia/{id}/obsluz', name: 'admin_report_resolve', requirements: ['id' => Requirement::UUID], methods: ['POST'])]
+    #[IsCsrfTokenValid('game_report', tokenKey: '_csrf_token')]
+    public function resolveReport(Uuid $id): Response
+    {
+        try {
+            $this->commands->dispatch(new ResolveGameReportCommand($id, $this->isGranted('ROLE_ADMIN')));
+            $this->addFlash('success', 'Oznaczono zgłoszenie jako obsłużone.');
+        } catch (ReportNotFound) {
+            $this->addFlash('error', 'Nie znaleziono zgłoszenia.');
+        }
+
+        return $this->redirectToRoute('admin_index');
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Catalog/Game/Presentation/Controller/GameCommunityController.php')"
+cat > 'src/Catalog/Game/Presentation/Controller/GameCommunityController.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Game\Presentation\Controller;
+
+use App\Auth\Domain\Entity\User;
+use App\Catalog\Game\Application\AddGameComment\AddGameCommentCommand;
+use App\Catalog\Game\Application\DeleteGameComment\DeleteGameCommentCommand;
+use App\Catalog\Game\Application\GetGameRating\GetGameRatingQuery;
+use App\Catalog\Game\Application\RateGame\RateGameCommand;
+use App\Catalog\Game\Application\ReportGame\ReportGameCommand;
+use App\Shared\Application\Port\CommandBusInterface;
+use App\Shared\Application\Port\QueryBusInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Attribute\RateLimit;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
+use Symfony\Component\Uid\Uuid;
+
+final class GameCommunityController extends AbstractController
+{
+    public function __construct(
+        private readonly CommandBusInterface $commands,
+        private readonly QueryBusInterface $queries,
+    ) {
+    }
+
+    #[Route('/gry/{slug}/ocena', name: 'game_rate', requirements: ['slug' => '[a-z0-9-]+'], methods: ['POST'])]
+    #[IsCsrfTokenValid('game_rating', tokenKey: '_csrf_token')]
+    #[RateLimit('game_rating')]
+    public function rate(string $slug, Request $request): JsonResponse
+    {
+        $user = $this->user();
+        $this->commands->dispatch(new RateGameCommand($slug, $user->getId(), $request->getPayload()->getInt('value')));
+        $rating = $this->queries->ask(new GetGameRatingQuery($slug, $user->getId()));
+
+        return $this->json([
+            'message' => 'Zapisano ocenę.',
+            'rating' => [
+                'average' => $rating->average,
+                'count' => $rating->count,
+                'userRating' => $rating->userRating,
+            ],
+        ]);
+    }
+
+    #[Route('/gry/{slug}/komentarze', name: 'game_comment_create', requirements: ['slug' => '[a-z0-9-]+'], methods: ['POST'])]
+    #[IsCsrfTokenValid('game_comment', tokenKey: '_csrf_token')]
+    #[RateLimit('game_comment')]
+    public function addComment(string $slug, Request $request): JsonResponse
+    {
+        $user = $this->user();
+        $this->commands->dispatch(new AddGameCommentCommand($slug, $user->getId(), $request->getPayload()->getString('content')));
+
+        return $this->json(['message' => 'Dodano komentarz.']);
+    }
+
+    #[Route('/gry/{slug}/komentarze/{id}/usun', name: 'game_comment_delete', requirements: ['slug' => '[a-z0-9-]+', 'id' => Requirement::UUID], methods: ['POST'])]
+    #[IsCsrfTokenValid('game_comment', tokenKey: '_csrf_token')]
+    public function deleteComment(string $slug, Uuid $id, Request $request): JsonResponse
+    {
+        $user = $this->user();
+        $this->commands->dispatch(new DeleteGameCommentCommand($slug, $id, $user->getId(), $this->isGranted('ROLE_ADMIN')));
+
+        return $this->json(['message' => 'Usunięto komentarz.']);
+    }
+
+    #[Route('/gry/{slug}/zgloszenia', name: 'game_report', requirements: ['slug' => '[a-z0-9-]+'], methods: ['POST'])]
+    #[IsCsrfTokenValid('game_report', tokenKey: '_csrf_token')]
+    #[RateLimit('game_report')]
+    public function report(string $slug, Request $request): JsonResponse
+    {
+        $data = $request->getPayload();
+        if ('' !== trim($data->getString('website'))) {
+            return $this->json(['message' => 'Dziękujemy. Zgłoszenie zostało wysłane do supportu.']);
+        }
+
+        $user = $this->getUser();
+        $this->commands->dispatch(new ReportGameCommand(
+            $slug,
+            $user instanceof User ? $user->getId() : null,
+            $data->getString('reason'),
+            $data->getString('description'),
+            $data->getString('contactEmail'),
+        ));
+
+        return $this->json(['message' => 'Dziękujemy. Zgłoszenie zostało wysłane do supportu.']);
+    }
+
+    private function user(): User
+    {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw new AccessDeniedException('Zaloguj się, aby kontynuować.');
+        }
+
+        return $user;
     }
 }
 __KONIEC_PLIKU__
@@ -26515,7 +32339,10 @@ declare(strict_types=1);
 
 namespace App\Catalog\Game\Presentation\Controller;
 
+use App\Auth\Domain\Entity\User;
 use App\Catalog\Game\Application\GetGameDetails\GetGameDetailsQuery;
+use App\Catalog\Game\Application\GetGameRating\GetGameRatingQuery;
+use App\Catalog\Game\Application\ListGameComments\ListGameCommentsQuery;
 use App\Catalog\Game\Application\SearchCatalog\SearchCatalogQuery;
 use App\Shared\Application\Port\QueryBusInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -26558,10 +32385,16 @@ final class GameController extends AbstractController
     {
         $details = $this->queries->ask(new GetGameDetailsQuery($slug))
             ?? throw $this->createNotFoundException(sprintf('Nie znaleziono gry o adresie "%s".', $slug));
+        $user = $this->getUser();
+        $userId = $user instanceof User ? $user->getId() : null;
 
         return $this->render('app.html.twig', [
             'component' => 'GameDetails',
-            'props' => $this->ui->details($details),
+            'props' => $this->ui->details(
+                $details,
+                $this->queries->ask(new GetGameRatingQuery($slug, $userId)),
+                $this->queries->ask(new ListGameCommentsQuery($slug)),
+            ),
         ]);
     }
 }
@@ -26721,6 +32554,8 @@ final class PanelGameController extends AbstractController
             'storeUrl' => $text('storeUrl') ?: null,
             'featured' => $data->getBoolean('featured'),
             'coverImage' => $request->files->get('coverImage'),
+            'media' => array_values($request->files->all('media')),
+            'removedMedia' => $list('removeMedia'),
         ];
     }
 
@@ -26741,6 +32576,8 @@ namespace App\Catalog\Game\Presentation\Controller;
 use App\Catalog\Dictionary\Application\ListDictionaryEntries\DictionaryEntryDto;
 use App\Catalog\Dictionary\Application\ListDictionaryEntries\ListDictionaryEntriesQuery;
 use App\Catalog\Game\Application\Common\GameDto;
+use App\Catalog\Game\Application\ListGameReports\GameReportDto;
+use App\Catalog\Game\Application\ListGameTags\ListGameTagsQuery;
 use App\Shared\Application\Port\QueryBusInterface;
 use Symfony\Component\Asset\Packages;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -26779,6 +32616,7 @@ final class PanelProps
         return [
             'game' => $game ? $this->game($game) : null,
             'types' => $this->types(),
+            'knownTags' => $this->queries->ask(new ListGameTagsQuery()),
             'csrfToken' => $this->token(),
             'submitUrl' => $game ? $this->urls->generate('api_game_update', ['id' => $game->id]) : $this->urls->generate('api_game_create'),
         ];
@@ -26786,7 +32624,7 @@ final class PanelProps
 
     public function game(GameDto $game): array
     {
-        return get_object_vars($game) + [
+        return ['media' => array_map(static fn (array $media): array => $media + ['url' => UiProps::MEDIA_URL.$media['path']], $game->media)] + get_object_vars($game) + [
             'coverUrl' => $this->assets->getUrl($game->coverImage),
             'viewUrl' => $this->urls->generate('game_show', ['slug' => $game->slug]),
             'editUrl' => $this->urls->generate('panel_game_edit', ['id' => $game->id]),
@@ -26814,6 +32652,31 @@ final class PanelProps
         ];
     }
 
+    /**
+     * @param list<GameReportDto> $reports
+     *
+     * @return array<string, mixed>
+     */
+    public function reports(array $reports): array
+    {
+        return [
+            'reports' => array_map(fn (GameReportDto $report): array => [
+                'id' => $report->id,
+                'gameTitle' => $report->gameTitle,
+                'gameUrl' => $this->urls->generate('game_show', ['slug' => $report->gameSlug]),
+                'reason' => $report->reason,
+                'reasonLabel' => $report->reasonLabel,
+                'description' => $report->description,
+                'contactEmail' => $report->contactEmail,
+                'reporterEmail' => $report->reporterEmail,
+                'resolved' => $report->resolved,
+                'createdAtDisplay' => $report->createdAtDisplay,
+                'resolveUrl' => $this->urls->generate('admin_report_resolve', ['id' => $report->id]),
+            ], $reports),
+            'reportsCsrfToken' => $this->tokens->getToken('game_report')->getValue(),
+        ];
+    }
+
     private function types(): array
     {
         return $this->queries->ask(new ListDictionaryEntriesQuery());
@@ -26833,22 +32696,35 @@ declare(strict_types=1);
 
 namespace App\Catalog\Game\Presentation\Controller;
 
+use App\Auth\Domain\Entity\User;
+use App\Catalog\Dictionary\Application\Common\TypeLabelResolver;
 use App\Catalog\Game\Application\Common\GameDto;
+use App\Catalog\Game\Application\GetGameRating\GameRatingDto;
+use App\Catalog\Game\Application\ListGameComments\GameCommentDto;
 use App\Catalog\Game\Application\SearchCatalog\SearchCatalogQuery;
 use App\Catalog\Game\Domain\Entity\Game;
+use App\Catalog\Game\Domain\Entity\GameReport;
 use App\Shared\Presentation\LayoutProps;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Asset\Packages;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 /**
  * Builds the props of the catalog, detail and 404 React pages.
  */
 final class UiProps
 {
+    /** nginx serves this path from the object storage. */
+    public const MEDIA_URL = '/media/';
+
     public function __construct(
         private readonly UrlGeneratorInterface $urls,
         private readonly Packages $assets,
         private readonly LayoutProps $layoutProps,
+        private readonly Security $security,
+        private readonly CsrfTokenManagerInterface $tokens,
+        private readonly TypeLabelResolver $labels,
     ) {
     }
 
@@ -26903,12 +32779,18 @@ final class UiProps
 
     /**
      * @param array{game: Game, related: list<Game>} $details
+     * @param list<GameCommentDto>                   $comments
      *
      * @return array<string, mixed>
      */
-    public function details(array $details): array
+    public function details(array $details, GameRatingDto $rating, array $comments): array
     {
-        $game = GameDto::fromGame($details['game']);
+        $game = GameDto::fromGame($details['game'], $this->labels);
+        $layout = $this->layoutProps->build($game->title.' — Poziom Jeden');
+        $user = $this->security->getUser();
+        $userEntity = $user instanceof User ? $user : null;
+        $userId = $userEntity?->getId()->toRfc4122();
+        $isAdmin = $this->security->isGranted('ROLE_ADMIN');
         $typeLinks = [];
         foreach ($game->types as $index => $value) {
             $typeLinks[] = [
@@ -26934,7 +32816,7 @@ final class UiProps
             ? 'Więcej z typu '.$typeLinks[0]['label']
             : null;
 
-        return $this->layoutProps->build($game->title.' — Poziom Jeden') + [
+        return $layout + [
             'game' => [
                 'title' => $game->title,
                 'slug' => $game->slug,
@@ -26949,9 +32831,44 @@ final class UiProps
                 'descriptionParagraphs' => $paragraphs,
                 'storeUrl' => $game->storeUrl,
             ],
+            'media' => array_map(static fn (array $media): array => ['type' => $media['type'], 'url' => self::MEDIA_URL.$media['path']], $game->media),
             'breadcrumbs' => $breadcrumbs,
             'relatedHeading' => $relatedHeading,
             'related' => array_map($this->related(...), $related),
+            'rating' => [
+                'average' => $rating->average,
+                'count' => $rating->count,
+                'userRating' => $rating->userRating,
+                'canRate' => null !== $userId,
+                'loginUrl' => $layout['loginUrl'],
+                'rateUrl' => $this->urls->generate('game_rate', ['slug' => $game->slug]),
+                'csrfToken' => null !== $userId ? $this->tokens->getToken('game_rating')->getValue() : null,
+            ],
+            'comments' => [
+                'items' => array_map(fn (GameCommentDto $comment): array => [
+                    'id' => $comment->id,
+                    'authorEmail' => $comment->authorEmail,
+                    'content' => $comment->content,
+                    'createdAt' => $comment->createdAt,
+                    'createdAtDisplay' => $comment->createdAtDisplay,
+                    'canDelete' => $isAdmin || (null !== $userId && $comment->authorId === $userId),
+                    'deleteUrl' => $this->urls->generate('game_comment_delete', ['slug' => $game->slug, 'id' => $comment->id]),
+                ], $comments),
+                'canComment' => null !== $userId,
+                'loginUrl' => $layout['loginUrl'],
+                'addUrl' => $this->urls->generate('game_comment_create', ['slug' => $game->slug]),
+                'csrfToken' => null !== $userId ? $this->tokens->getToken('game_comment')->getValue() : null,
+            ],
+            'report' => [
+                'url' => $this->urls->generate('game_report', ['slug' => $game->slug]),
+                'csrfToken' => $this->tokens->getToken('game_report')->getValue(),
+                'reasons' => array_map(
+                    static fn (string $value): array => ['value' => $value, 'label' => GameReport::REASONS[$value]],
+                    GameReport::REASON_KEYS,
+                ),
+                'contactEmail' => $userEntity?->getEmail() ?? '',
+                'isLoggedIn' => null !== $userEntity,
+            ],
         ];
     }
 
@@ -26970,7 +32887,7 @@ final class UiProps
      */
     private function card(Game $entity): array
     {
-        $game = GameDto::fromGame($entity);
+        $game = GameDto::fromGame($entity, $this->labels);
 
         return [
             'title' => $game->title,
@@ -26991,7 +32908,7 @@ final class UiProps
      */
     private function related(Game $entity): array
     {
-        $game = GameDto::fromGame($entity);
+        $game = GameDto::fromGame($entity, $this->labels);
 
         return [
             'title' => $game->title,
@@ -27029,7 +32946,9 @@ declare(strict_types=1);
 namespace App\Catalog\Game\Presentation\EventListener;
 
 use App\Catalog\Game\Domain\Exception\AccessDenied;
+use App\Catalog\Game\Domain\Exception\CommentNotFound;
 use App\Catalog\Game\Domain\Exception\GameNotFound;
+use App\Catalog\Game\Domain\Exception\ReportNotFound;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -27051,7 +32970,10 @@ final class ApiExceptionListener
 
     public function __invoke(ExceptionEvent $event): void
     {
-        if (!str_starts_with($event->getRequest()->getPathInfo(), '/panel/api')) {
+        $request = $event->getRequest();
+        $path = $request->getPathInfo();
+        $isCommunityEndpoint = preg_match('#^/gry/[a-z0-9-]+/(?:ocena|komentarze|zgloszenia)(?:/|$)#', $path) && $request->isMethod('POST');
+        if (!str_starts_with($path, '/panel/api') && !$isCommunityEndpoint) {
             return;
         }
 
@@ -27068,7 +32990,7 @@ final class ApiExceptionListener
         }
 
         [$status, $message] = match (true) {
-            $e instanceof GameNotFound => [404, $e->getMessage()],
+            $e instanceof GameNotFound, $e instanceof CommentNotFound, $e instanceof ReportNotFound => [404, $e->getMessage()],
             $e instanceof AccessDenied => [403, $e->getMessage()],
             // anonymous users are left to the entry point
             $e instanceof AccessDeniedException && null !== $this->security->getUser() => [403, 'Brak uprawnień.'],
@@ -27131,6 +33053,431 @@ class Kernel extends BaseKernel
     private function getAllowedEnvs(): array
     {
         return ['prod', 'dev', 'test'];
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Legal/Application/GetLegalDocumentBySlug/GetLegalDocumentBySlugHandler.php')"
+cat > 'src/Legal/Application/GetLegalDocumentBySlug/GetLegalDocumentBySlugHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Legal\Application\GetLegalDocumentBySlug;
+
+use App\Legal\Application\ListLegalDocuments\LegalDocumentDto;
+use App\Legal\Domain\Repository\LegalDocumentRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'query.bus')]
+final class GetLegalDocumentBySlugHandler
+{
+    public function __construct(private readonly LegalDocumentRepositoryInterface $documents)
+    {
+    }
+
+    public function __invoke(GetLegalDocumentBySlugQuery $query): ?LegalDocumentDto
+    {
+        $document = $this->documents->findPublishedBySlug($query->slug);
+
+        return null === $document ? null : LegalDocumentDto::fromEntity($document);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Legal/Application/GetLegalDocumentBySlug/GetLegalDocumentBySlugQuery.php')"
+cat > 'src/Legal/Application/GetLegalDocumentBySlug/GetLegalDocumentBySlugQuery.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Legal\Application\GetLegalDocumentBySlug;
+
+final class GetLegalDocumentBySlugQuery
+{
+    public function __construct(public readonly string $slug)
+    {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Legal/Application/ListLegalDocuments/LegalDocumentDto.php')"
+cat > 'src/Legal/Application/ListLegalDocuments/LegalDocumentDto.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Legal\Application\ListLegalDocuments;
+
+use App\Legal\Domain\Entity\LegalDocument;
+
+final readonly class LegalDocumentDto
+{
+    public function __construct(
+        public string $id,
+        public string $slug,
+        public string $title,
+        public string $content,
+        public int $sortOrder,
+        public bool $published,
+    ) {
+    }
+
+    public static function fromEntity(LegalDocument $document): self
+    {
+        return new self(
+            $document->getId()->toRfc4122(),
+            $document->getSlug(),
+            $document->getTitle(),
+            $document->getContent(),
+            $document->getSortOrder(),
+            $document->isPublished(),
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function paragraphs(): array
+    {
+        return array_values(array_filter(
+            array_map(trim(...), preg_split('/\R{2,}/', $this->content) ?: []),
+            static fn (string $paragraph): bool => '' !== $paragraph,
+        ));
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Legal/Application/ListLegalDocuments/ListLegalDocumentsHandler.php')"
+cat > 'src/Legal/Application/ListLegalDocuments/ListLegalDocumentsHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Legal\Application\ListLegalDocuments;
+
+use App\Legal\Domain\Repository\LegalDocumentRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'query.bus')]
+final class ListLegalDocumentsHandler
+{
+    public function __construct(private readonly LegalDocumentRepositoryInterface $documents)
+    {
+    }
+
+    /**
+     * @return list<LegalDocumentDto>
+     */
+    public function __invoke(ListLegalDocumentsQuery $query): array
+    {
+        return array_map(LegalDocumentDto::fromEntity(...), $this->documents->findPublished());
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Legal/Application/ListLegalDocuments/ListLegalDocumentsQuery.php')"
+cat > 'src/Legal/Application/ListLegalDocuments/ListLegalDocumentsQuery.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Legal\Application\ListLegalDocuments;
+
+final class ListLegalDocumentsQuery
+{
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Legal/Domain/Entity/LegalDocument.php')"
+cat > 'src/Legal/Domain/Entity/LegalDocument.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Legal\Domain\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\Constraints as Assert;
+
+#[ORM\Entity]
+#[ORM\Table(name: 'legal_documents')]
+class LegalDocument
+{
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    public function __construct(
+        #[ORM\Column(length: 100, unique: true)]
+        #[Assert\NotBlank]
+        #[Assert\Length(max: 100)]
+        #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'Adres dokumentu może zawierać tylko małe litery, cyfry i myślniki.')]
+        private string $slug,
+        #[ORM\Column(length: 180)]
+        #[Assert\NotBlank]
+        #[Assert\Length(max: 180)]
+        private string $title,
+        #[ORM\Column(type: 'text')]
+        #[Assert\NotBlank]
+        private string $content,
+        #[ORM\Column(name: 'sort_order')]
+        private int $sortOrder = 0,
+        #[ORM\Column]
+        private bool $published = true,
+    ) {
+        $this->id = Uuid::v7();
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getSlug(): string
+    {
+        return $this->slug;
+    }
+
+    public function getTitle(): string
+    {
+        return $this->title;
+    }
+
+    public function getContent(): string
+    {
+        return $this->content;
+    }
+
+    public function getSortOrder(): int
+    {
+        return $this->sortOrder;
+    }
+
+    public function isPublished(): bool
+    {
+        return $this->published;
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Legal/Domain/Repository/LegalDocumentRepositoryInterface.php')"
+cat > 'src/Legal/Domain/Repository/LegalDocumentRepositoryInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Legal\Domain\Repository;
+
+use App\Legal\Domain\Entity\LegalDocument;
+
+interface LegalDocumentRepositoryInterface
+{
+    /**
+     * @return list<LegalDocument>
+     */
+    public function findPublished(): array;
+
+    public function findPublishedBySlug(string $slug): ?LegalDocument;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Legal/Infrastructure/DataFixtures/LegalDocumentFixtures.php')"
+cat > 'src/Legal/Infrastructure/DataFixtures/LegalDocumentFixtures.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Legal\Infrastructure\DataFixtures;
+
+use App\Legal\Domain\Entity\LegalDocument;
+use Doctrine\Bundle\FixturesBundle\Fixture;
+use Doctrine\Persistence\ObjectManager;
+
+class LegalDocumentFixtures extends Fixture
+{
+    #[\Override]
+    public function load(ObjectManager $manager): void
+    {
+        $documents = [
+            'regulamin' => 'Regulamin',
+            'polityka-prywatnosci' => 'Polityka prywatności',
+            'polityka-cookies' => 'Polityka cookies',
+        ];
+
+        $position = 1;
+        foreach ($documents as $slug => $title) {
+            $content = 'regulamin' === $slug ? $this->regulamin() : $this->loremIpsum($title);
+            $manager->persist(new LegalDocument($slug, $title, $content, $position));
+            ++$position;
+        }
+
+        $manager->flush();
+    }
+
+    private function regulamin(): string
+    {
+        $paragraphs = [
+            'Regulamin serwisu Poziom Jeden określa zasady korzystania z katalogu gier, bloga, newslettera oraz kont użytkowników. Korzystanie z serwisu oznacza akceptację niniejszego regulaminu w wersji opublikowanej w dniu wejścia na stronę.',
+            'Serwis Poziom Jeden jest prowadzony przez grupę twórców gier niezależnych. Katalog prezentuje informacje o grach, w tym tytuł, okładkę, opis, twórcę, datę premiery, typy, tagi oraz opcjonalny odnośnik do sklepu. Dane w katalogu mogą pochodzić od twórców gier oraz z publicznie dostępnych źródeł.',
+            'Korzystanie z katalogu, bloga i publicznych stron serwisu nie wymaga zakładania konta. Założenie konta jest dobrowolne i służy zarządzaniu własnymi grami w panelu twórcy, dodawaniu komentarzy oraz ocenianiu gier. Konto może prowadzić wyłącznie osoba, która ukończyła 16 lat lub posiada zgodę opiekuna prawnego.',
+            'Rejestracja konta wymaga podania adresu e-mail i ustawienia hasła oraz aktywacji konta odnośnikiem przesłanym w wiadomości e-mail. Użytkownik zobowiązuje się podać prawdziwy adres e-mail i chronić hasło. O wszelkich podejrzeniach nieuprawnionego dostępu do konta należy poinformować zespół przez adres supportu.',
+            'Twórca gry może dodawać i aktualizować wyłącznie gry, do których posiada prawa lub odpowiednie upoważnienie. Dodając okładkę, opis, tagi i odnośnik do sklepu, twórca zapewnia, że treści te nie naruszają praw osób trzecich, nie zawierają wirusów ani niedozwolonych skryptów i są zgodne z prawem.',
+            'Zabronione jest publikowanie treści obraźliwych, dyskryminujących, nawołujących do przemocy, pornograficznych, oszukańczych oraz naruszających prawo. Zabronione jest również podszywanie się pod inne osoby, twórców lub wydawców gier, a także manipulowanie ocenami, komentarzami i statystykami serwisu.',
+            'Zalogowany użytkownik może oceniać gry w skali od 1 do 5 gwiazdek. Jedna ocena użytkownika na grę jest zapisywana i może być zmieniona w każdej chwili. Średnia ocena jest wyliczana z aktualnych ocen wszystkich użytkowników i ma charakter informacyjny, a redakcja nie gwarantuje jej bezstronności.',
+            'Zalogowany użytkownik może dodawać komentarze do gier oraz usuwać własne komentarze. Administrator może usunąć każdy komentarz naruszający regulamin lub prawo. Komentarze nie mogą zawierać danych osobowych osób trzecich, linków do szkodliwych stron ani treści reklamowych niezwiązanych z grą.',
+            'Każdy użytkownik, zarówno gość, jak i osoba zalogowana, może wysłać zgłoszenie dotyczące gry, wybierając powód, opisując problem i podając adres e-mail do kontaktu. Zgłoszenie trafia do bazy serwisu i wiadomości e-mail do supportu. Zespół może poprosić o dodatkowe informacje, jeżeli opis jest niepełny.',
+            'Treści przesyłane przez użytkowników, w tym opisy gier, komentarze, zgłoszenia i wiadomości, są przechowywane w sposób zgodny z polityką prywatności. Użytkownik udziela serwisowi niewyłącznej, nieodpłatnej licencji na wyświetlanie przesłanych treści w serwisie w zakresie potrzebnym do świadczenia usługi.',
+            'Serwis może zawierać odnośniki do zewnętrznych sklepów i stron twórców. Poziom Jeden nie odpowiada za dostępność, ceny, regulaminy ani treść zewnętrznych stron. Zakup gry odbywa się bezpośrednio u jej wydawcy lub w sklepie wskazanym przez twórcę, na zasadach określonych przez ten sklep.',
+            'Administrator może czasowo ograniczyć dostęp do serwisu, usunąć treść lub zablokować konto w przypadku naruszenia regulaminu, zagrożenia bezpieczeństwa, obowiązku prawnego albo prac technicznych. W miarę możliwości użytkownik otrzymuje informację o podjętej decyzji drogą e-mailową.',
+            'Użytkownik może w każdej chwili zażądać usunięcia konta lub sprostowania swoich danych, kontaktując się przez adres supportu. Usunięcie konta nie wpływa na wcześniej opublikowane treści anonimowe ani na zgłoszenia przekazane do supportu, które mogą być przechowywane przez okres niezbędny do obsługi sprawy.',
+            'Regulamin może być zmieniany w przypadku zmiany funkcji serwisu, przepisów prawa lub zasad bezpieczeństwa. Nowa wersja jest publikowana w serwisie z datą wejścia w życie. Dalsze korzystanie z serwisu po opublikowaniu zmiany oznacza akceptację nowego brzmienia regulaminu. W sprawach nieuregulowanych zastosowanie mają przepisy prawa polskiego.',
+        ];
+
+        return implode("\n\n", $paragraphs);
+    }
+
+    private function loremIpsum(string $title): string
+    {
+        return "{$title} — Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.\n\n"
+            ."Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.\n\n"
+            .'Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.';
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Legal/Infrastructure/Persistence/Doctrine/LegalDocumentRepository.php')"
+cat > 'src/Legal/Infrastructure/Persistence/Doctrine/LegalDocumentRepository.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Legal\Infrastructure\Persistence\Doctrine;
+
+use App\Legal\Domain\Entity\LegalDocument;
+use App\Legal\Domain\Repository\LegalDocumentRepositoryInterface;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+
+/**
+ * @extends ServiceEntityRepository<LegalDocument>
+ */
+class LegalDocumentRepository extends ServiceEntityRepository implements LegalDocumentRepositoryInterface
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, LegalDocument::class);
+    }
+
+    #[\Override]
+    public function findPublished(): array
+    {
+        return $this->findBy(['published' => true], ['sortOrder' => 'ASC', 'title' => 'ASC']);
+    }
+
+    #[\Override]
+    public function findPublishedBySlug(string $slug): ?LegalDocument
+    {
+        return $this->findOneBy(['slug' => $slug, 'published' => true]);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Legal/Infrastructure/TermsProvider.php')"
+cat > 'src/Legal/Infrastructure/TermsProvider.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Legal\Infrastructure;
+
+use App\Legal\Domain\Repository\LegalDocumentRepositoryInterface;
+use App\Shared\Application\Port\TermsDto;
+use App\Shared\Application\Port\TermsProviderInterface;
+
+final class TermsProvider implements TermsProviderInterface
+{
+    public function __construct(private readonly LegalDocumentRepositoryInterface $documents)
+    {
+    }
+
+    #[\Override]
+    public function current(string $slug): ?TermsDto
+    {
+        $document = $this->documents->findPublishedBySlug($slug);
+
+        return null === $document ? null : new TermsDto($document->getSlug(), $document->getTitle(), $document->getContent());
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Legal/Presentation/Controller/LegalController.php')"
+cat > 'src/Legal/Presentation/Controller/LegalController.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Legal\Presentation\Controller;
+
+use App\Legal\Application\GetLegalDocumentBySlug\GetLegalDocumentBySlugQuery;
+use App\Shared\Application\Port\QueryBusInterface;
+use App\Shared\Presentation\LayoutProps;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+final class LegalController extends AbstractController
+{
+    public function __construct(
+        private readonly QueryBusInterface $queries,
+        private readonly LayoutProps $layout,
+    ) {
+    }
+
+    #[Route('/dokumenty/{slug}', name: 'legal_document', requirements: ['slug' => '[a-z0-9-]+'], methods: ['GET'])]
+    public function show(string $slug): Response
+    {
+        $document = $this->queries->ask(new GetLegalDocumentBySlugQuery($slug))
+            ?? throw $this->createNotFoundException('Nie znaleziono dokumentu.');
+
+        return $this->render('app.html.twig', [
+            'component' => 'LegalDocument',
+            'props' => $this->layout->build($document->title.' — Poziom Jeden') + [
+                'document' => [
+                    'slug' => $document->slug,
+                    'title' => $document->title,
+                    'paragraphs' => $document->paragraphs(),
+                ],
+            ],
+        ]);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Legal/Presentation/FooterDocumentsProvider.php')"
+cat > 'src/Legal/Presentation/FooterDocumentsProvider.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Legal\Presentation;
+
+use App\Legal\Application\ListLegalDocuments\LegalDocumentDto;
+use App\Legal\Application\ListLegalDocuments\ListLegalDocumentsQuery;
+use App\Shared\Application\Port\FooterDocumentsProviderInterface;
+use App\Shared\Application\Port\QueryBusInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+
+final class FooterDocumentsProvider implements FooterDocumentsProviderInterface
+{
+    public function __construct(
+        private readonly QueryBusInterface $queries,
+        private readonly UrlGeneratorInterface $urls,
+    ) {
+    }
+
+    #[\Override]
+    public function documents(): array
+    {
+        /** @var list<LegalDocumentDto> $documents */
+        $documents = $this->queries->ask(new ListLegalDocumentsQuery());
+
+        return array_map(fn (LegalDocumentDto $document): array => [
+            'slug' => $document->slug,
+            'title' => $document->title,
+            'url' => $this->urls->generate('legal_document', ['slug' => $document->slug]),
+            'paragraphs' => $document->paragraphs(),
+        ], $documents);
     }
 }
 __KONIEC_PLIKU__
@@ -27523,6 +33870,32 @@ interface SubscriberRepositoryInterface
     public function remove(Subscriber $subscriber): void;
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Newsletter/Infrastructure/DataFixtures/NewsletterFixtures.php')"
+cat > 'src/Newsletter/Infrastructure/DataFixtures/NewsletterFixtures.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Infrastructure\DataFixtures;
+
+use App\Newsletter\Domain\Entity\Subscriber;
+use Doctrine\Bundle\FixturesBundle\Fixture;
+use Doctrine\Persistence\ObjectManager;
+
+class NewsletterFixtures extends Fixture
+{
+    #[\Override]
+    public function load(ObjectManager $manager): void
+    {
+        $confirmed = new Subscriber('subskrybent@poziomjeden.pl');
+        $confirmed->confirm(new \DateTimeImmutable('2026-12-01 09:00:00'));
+        $manager->persist($confirmed);
+
+        $manager->persist(new Subscriber('oczekujacy@poziomjeden.pl'));
+        $manager->flush();
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Newsletter/Infrastructure/Mail/SymfonyNewsletterMailer.php')"
 cat > 'src/Newsletter/Infrastructure/Mail/SymfonyNewsletterMailer.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -27781,6 +34154,550 @@ final class NewsletterController extends AbstractController
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Application/GetSettings/GetSettingsHandler.php')"
+cat > 'src/Settings/Application/GetSettings/GetSettingsHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Application\GetSettings;
+
+use App\Settings\Domain\Repository\SettingRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'query.bus')]
+final class GetSettingsHandler
+{
+    public function __construct(private readonly SettingRepositoryInterface $settings)
+    {
+    }
+
+    public function __invoke(GetSettingsQuery $query): SettingsDto
+    {
+        return SettingsDto::fromMap($this->settings->all());
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Application/GetSettings/GetSettingsQuery.php')"
+cat > 'src/Settings/Application/GetSettings/GetSettingsQuery.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Application\GetSettings;
+
+final class GetSettingsQuery
+{
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Application/GetSettings/SettingsDto.php')"
+cat > 'src/Settings/Application/GetSettings/SettingsDto.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Application\GetSettings;
+
+final readonly class SettingsDto
+{
+    public function __construct(
+        public string $ga4Id = '',
+        public string $gtmId = '',
+        public string $metaPixelId = '',
+        public string $hotjarId = '',
+        public string $clarityId = '',
+        public string $googleSiteVerification = '',
+        public string $patroniteUrl = '',
+    ) {
+    }
+
+    /**
+     * @param array<string, string> $values
+     */
+    public static function fromMap(array $values): self
+    {
+        return new self(
+            $values['analytics.ga4_id'] ?? '',
+            $values['analytics.gtm_id'] ?? '',
+            $values['analytics.meta_pixel_id'] ?? '',
+            $values['analytics.hotjar_id'] ?? '',
+            $values['analytics.clarity_id'] ?? '',
+            $values['integrations.google_site_verification'] ?? '',
+            $values['support.patronite_url'] ?? '',
+        );
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Application/UpdateSettings/UpdateSettingsCommand.php')"
+cat > 'src/Settings/Application/UpdateSettings/UpdateSettingsCommand.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Application\UpdateSettings;
+
+use Symfony\Component\Validator\Constraints as Assert;
+
+final class UpdateSettingsCommand
+{
+    #[Assert\Regex(pattern: '/^$|^G-[A-Z0-9]{4,32}$/', message: 'Podaj poprawny identyfikator Google Analytics (np. G-ABC123XYZ).')]
+    public readonly string $ga4Id;
+
+    #[Assert\Regex(pattern: '/^$|^GTM-[A-Z0-9]{4,16}$/', message: 'Podaj poprawny identyfikator Google Tag Manager (np. GTM-ABC123).')]
+    public readonly string $gtmId;
+
+    #[Assert\Regex(pattern: '/^$|^\d{5,20}$/', message: 'Podaj poprawny identyfikator Meta Pixel (same cyfry).')]
+    public readonly string $metaPixelId;
+
+    #[Assert\Regex(pattern: '/^$|^\d{1,12}$/', message: 'Podaj poprawny identyfikator Hotjar (same cyfry).')]
+    public readonly string $hotjarId;
+
+    #[Assert\Regex(pattern: '/^$|^[A-Za-z0-9]{5,32}$/', message: 'Podaj poprawny identyfikator Microsoft Clarity.')]
+    public readonly string $clarityId;
+
+    #[Assert\Regex(pattern: '/^$|^[A-Za-z0-9_-]{10,100}$/', message: 'Podaj poprawny kod weryfikacyjny Google Search Console.')]
+    public readonly string $googleSiteVerification;
+
+    #[Assert\Regex(pattern: '~^$|^https?://[^\s]+$~', message: 'Podaj pełny adres URL zaczynający się od https://.')]
+    #[Assert\Length(max: 255, maxMessage: 'Adres jest za długi.')]
+    public readonly string $patroniteUrl;
+
+    public function __construct(
+        string $ga4Id,
+        string $gtmId,
+        string $metaPixelId,
+        string $hotjarId,
+        string $clarityId,
+        string $googleSiteVerification,
+        string $patroniteUrl,
+    ) {
+        $this->ga4Id = strtoupper(trim($ga4Id));
+        $this->gtmId = strtoupper(trim($gtmId));
+        $this->metaPixelId = trim($metaPixelId);
+        $this->hotjarId = trim($hotjarId);
+        $this->clarityId = trim($clarityId);
+        $this->googleSiteVerification = trim($googleSiteVerification);
+        $this->patroniteUrl = trim($patroniteUrl);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Application/UpdateSettings/UpdateSettingsHandler.php')"
+cat > 'src/Settings/Application/UpdateSettings/UpdateSettingsHandler.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Application\UpdateSettings;
+
+use App\Settings\Domain\Entity\Setting;
+use App\Settings\Domain\Repository\SettingRepositoryInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+#[AsMessageHandler(bus: 'command.bus')]
+final class UpdateSettingsHandler
+{
+    public function __construct(private readonly SettingRepositoryInterface $settings)
+    {
+    }
+
+    public function __invoke(UpdateSettingsCommand $command): void
+    {
+        $values = [
+            Setting::GA4_ID => $command->ga4Id,
+            Setting::GTM_ID => $command->gtmId,
+            Setting::META_PIXEL_ID => $command->metaPixelId,
+            Setting::HOTJAR_ID => $command->hotjarId,
+            Setting::CLARITY_ID => $command->clarityId,
+            Setting::GOOGLE_SITE_VERIFICATION => $command->googleSiteVerification,
+            Setting::PATRONITE_URL => $command->patroniteUrl,
+        ];
+
+        foreach ($values as $key => $value) {
+            $setting = $this->settings->findByKey($key);
+            if ('' === $value) {
+                if (null !== $setting) {
+                    $this->settings->remove($setting);
+                }
+                continue;
+            }
+
+            if (null === $setting) {
+                $this->settings->save(new Setting($key, $value));
+                continue;
+            }
+
+            $setting->setValue($value);
+            $this->settings->save($setting);
+        }
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Domain/Entity/Setting.php')"
+cat > 'src/Settings/Domain/Entity/Setting.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Domain\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\Constraints as Assert;
+
+#[ORM\Entity]
+#[ORM\Table(name: 'settings')]
+class Setting
+{
+    public const GA4_ID = 'analytics.ga4_id';
+    public const GTM_ID = 'analytics.gtm_id';
+    public const META_PIXEL_ID = 'analytics.meta_pixel_id';
+    public const HOTJAR_ID = 'analytics.hotjar_id';
+    public const CLARITY_ID = 'analytics.clarity_id';
+    public const GOOGLE_SITE_VERIFICATION = 'integrations.google_site_verification';
+    public const PATRONITE_URL = 'support.patronite_url';
+
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    public function __construct(
+        #[ORM\Column(length: 100, unique: true)]
+        #[Assert\NotBlank]
+        #[Assert\Length(max: 100)]
+        private string $key,
+        #[ORM\Column(type: 'text')]
+        #[Assert\Length(max: 5000)]
+        private string $value,
+    ) {
+        $this->id = Uuid::v7();
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getKey(): string
+    {
+        return $this->key;
+    }
+
+    public function getValue(): string
+    {
+        return $this->value;
+    }
+
+    public function setValue(string $value): static
+    {
+        $this->value = $value;
+
+        return $this;
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Domain/Repository/SettingRepositoryInterface.php')"
+cat > 'src/Settings/Domain/Repository/SettingRepositoryInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Domain\Repository;
+
+use App\Settings\Domain\Entity\Setting;
+
+interface SettingRepositoryInterface
+{
+    /**
+     * @return array<string, string>
+     */
+    public function all(): array;
+
+    public function findByKey(string $key): ?Setting;
+
+    public function save(Setting $setting): void;
+
+    public function remove(Setting $setting): void;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Infrastructure/DataFixtures/SettingsFixtures.php')"
+cat > 'src/Settings/Infrastructure/DataFixtures/SettingsFixtures.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Infrastructure\DataFixtures;
+
+use App\Settings\Domain\Entity\Setting;
+use Doctrine\Bundle\FixturesBundle\Fixture;
+use Doctrine\Persistence\ObjectManager;
+
+class SettingsFixtures extends Fixture
+{
+    #[\Override]
+    public function load(ObjectManager $manager): void
+    {
+        $manager->persist(new Setting(Setting::PATRONITE_URL, 'https://patronite.pl/'));
+        $manager->flush();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Infrastructure/Persistence/Doctrine/SettingRepository.php')"
+cat > 'src/Settings/Infrastructure/Persistence/Doctrine/SettingRepository.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Infrastructure\Persistence\Doctrine;
+
+use App\Settings\Domain\Entity\Setting;
+use App\Settings\Domain\Repository\SettingRepositoryInterface;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+
+/**
+ * @extends ServiceEntityRepository<Setting>
+ */
+class SettingRepository extends ServiceEntityRepository implements SettingRepositoryInterface
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, Setting::class);
+    }
+
+    #[\Override]
+    public function all(): array
+    {
+        $values = [];
+        foreach ($this->findAll() as $setting) {
+            $values[$setting->getKey()] = $setting->getValue();
+        }
+
+        return $values;
+    }
+
+    #[\Override]
+    public function findByKey(string $key): ?Setting
+    {
+        return $this->findOneBy(['key' => $key]);
+    }
+
+    #[\Override]
+    public function save(Setting $setting): void
+    {
+        $this->getEntityManager()->persist($setting);
+        $this->getEntityManager()->flush();
+    }
+
+    #[\Override]
+    public function remove(Setting $setting): void
+    {
+        $this->getEntityManager()->remove($setting);
+        $this->getEntityManager()->flush();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Presentation/Controller/SettingsController.php')"
+cat > 'src/Settings/Presentation/Controller/SettingsController.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Presentation\Controller;
+
+use App\Settings\Application\UpdateSettings\UpdateSettingsCommand;
+use App\Shared\Application\Port\CommandBusInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
+use Symfony\Component\Validator\Exception\ValidationFailedException;
+
+final class SettingsController extends AbstractController
+{
+    public function __construct(private readonly CommandBusInterface $commands)
+    {
+    }
+
+    #[Route('/admin/ustawienia', name: 'admin_settings_update', methods: ['POST'])]
+    #[IsCsrfTokenValid('settings', tokenKey: '_csrf_token')]
+    public function update(Request $request): Response
+    {
+        $data = $request->getPayload();
+        $text = static fn (string $name): string => $data->getString($name);
+
+        try {
+            $this->commands->dispatch(new UpdateSettingsCommand(
+                $text('ga4Id'),
+                $text('gtmId'),
+                $text('metaPixelId'),
+                $text('hotjarId'),
+                $text('clarityId'),
+                $text('googleSiteVerification'),
+                $text('patroniteUrl'),
+            ));
+            $this->addFlash('success', 'Zapisano ustawienia analityki i integracji.');
+        } catch (ValidationFailedException $e) {
+            foreach ($e->getViolations() as $violation) {
+                $this->addFlash('error', (string) $violation->getMessage());
+            }
+        }
+
+        return $this->redirectToRoute('admin_index');
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Presentation/SettingsProps.php')"
+cat > 'src/Settings/Presentation/SettingsProps.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Presentation;
+
+use App\Settings\Application\GetSettings\GetSettingsQuery;
+use App\Shared\Application\Port\AdminSettingsProviderInterface;
+use App\Shared\Application\Port\QueryBusInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+
+final class SettingsProps implements AdminSettingsProviderInterface
+{
+    public function __construct(
+        private readonly QueryBusInterface $queries,
+        private readonly UrlGeneratorInterface $urls,
+        private readonly CsrfTokenManagerInterface $tokens,
+    ) {
+    }
+
+    #[\Override]
+    public function adminProps(): array
+    {
+        $settings = $this->queries->ask(new GetSettingsQuery());
+
+        return [
+            'settings' => [
+                'ga4Id' => $settings->ga4Id,
+                'gtmId' => $settings->gtmId,
+                'metaPixelId' => $settings->metaPixelId,
+                'hotjarId' => $settings->hotjarId,
+                'clarityId' => $settings->clarityId,
+                'googleSiteVerification' => $settings->googleSiteVerification,
+                'patroniteUrl' => $settings->patroniteUrl,
+            ],
+            'settingsSaveUrl' => $this->urls->generate('admin_settings_update'),
+            'settingsCsrfToken' => $this->tokens->getToken('settings')->getValue(),
+        ];
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Presentation/SiteSettingsProvider.php')"
+cat > 'src/Settings/Presentation/SiteSettingsProvider.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Presentation;
+
+use App\Settings\Application\GetSettings\GetSettingsQuery;
+use App\Shared\Application\Port\QueryBusInterface;
+use App\Shared\Application\Port\SiteSettingsInterface;
+
+final class SiteSettingsProvider implements SiteSettingsInterface
+{
+    public function __construct(private readonly QueryBusInterface $queries)
+    {
+    }
+
+    #[\Override]
+    public function patroniteUrl(): ?string
+    {
+        $settings = $this->queries->ask(new GetSettingsQuery());
+        $url = $settings->patroniteUrl;
+
+        return '' !== $url && 1 === preg_match('~^https?://[^\s]+$~', $url) ? $url : null;
+    }
+
+    #[\Override]
+    public function analytics(): array
+    {
+        $settings = $this->queries->ask(new GetSettingsQuery());
+
+        return [
+            'ga4Id' => $this->valid($settings->ga4Id, '/^G-[A-Z0-9]{4,32}$/'),
+            'gtmId' => $this->valid($settings->gtmId, '/^GTM-[A-Z0-9]{4,16}$/'),
+            'metaPixelId' => $this->valid($settings->metaPixelId, '/^\d{5,20}$/'),
+            'hotjarId' => $this->valid($settings->hotjarId, '/^\d{1,12}$/'),
+            'clarityId' => $this->valid($settings->clarityId, '/^[A-Za-z0-9]{5,32}$/'),
+        ];
+    }
+
+    /**
+     * @param non-empty-string $pattern
+     */
+    private function valid(string $value, string $pattern): string
+    {
+        return 1 === preg_match($pattern, $value) ? $value : '';
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Settings/Presentation/Twig/SettingsExtension.php')"
+cat > 'src/Settings/Presentation/Twig/SettingsExtension.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Settings\Presentation\Twig;
+
+use App\Settings\Application\GetSettings\GetSettingsQuery;
+use App\Settings\Application\GetSettings\SettingsDto;
+use App\Shared\Application\Port\QueryBusInterface;
+use Twig\Attribute\AsTwigFunction;
+use Twig\Markup;
+
+final class SettingsExtension
+{
+    public function __construct(private readonly QueryBusInterface $queries)
+    {
+    }
+
+    #[AsTwigFunction('google_site_verification_meta')]
+    public function googleSiteVerificationMeta(): Markup
+    {
+        $settings = $this->settings();
+
+        if (1 !== preg_match('/^[A-Za-z0-9_-]{10,100}$/', $settings->googleSiteVerification)) {
+            return new Markup('', 'UTF-8');
+        }
+
+        $value = htmlspecialchars($settings->googleSiteVerification, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8');
+
+        return new Markup('<meta name="google-site-verification" content="'.$value.'">', 'UTF-8');
+    }
+
+    private function settings(): SettingsDto
+    {
+        return $this->queries->ask(new GetSettingsQuery());
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Shared/Application/Port/AdminSettingsProviderInterface.php')"
+cat > 'src/Shared/Application/Port/AdminSettingsProviderInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\Application\Port;
+
+interface AdminSettingsProviderInterface
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function adminProps(): array;
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Shared/Application/Port/CommandBusInterface.php')"
 cat > 'src/Shared/Application/Port/CommandBusInterface.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -27794,6 +34711,47 @@ interface CommandBusInterface
     public function dispatch(object $command): mixed;
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Shared/Application/Port/FooterDocumentsProviderInterface.php')"
+cat > 'src/Shared/Application/Port/FooterDocumentsProviderInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\Application\Port;
+
+interface FooterDocumentsProviderInterface
+{
+    /**
+     * @return list<array{slug: string, title: string, url: string, paragraphs: list<string>}>
+     */
+    public function documents(): array;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Shared/Application/Port/MessageValidatorInterface.php')"
+cat > 'src/Shared/Application/Port/MessageValidatorInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\Application\Port;
+
+use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
+
+/**
+ * A rule that needs more than the attributes of a message, such as a database lookup.
+ */
+#[AutoconfigureTag]
+interface MessageValidatorInterface
+{
+    /**
+     * @return class-string the message that this validator checks
+     */
+    public static function messageClass(): string;
+
+    public function validate(object $message): ConstraintViolationListInterface;
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Shared/Application/Port/QueryBusInterface.php')"
 cat > 'src/Shared/Application/Port/QueryBusInterface.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -27805,6 +34763,58 @@ namespace App\Shared\Application\Port;
 interface QueryBusInterface
 {
     public function ask(object $query): mixed;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Shared/Application/Port/SiteSettingsInterface.php')"
+cat > 'src/Shared/Application/Port/SiteSettingsInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\Application\Port;
+
+interface SiteSettingsInterface
+{
+    public function patroniteUrl(): ?string;
+
+    /**
+     * @return array{ga4Id: string, gtmId: string, metaPixelId: string, hotjarId: string, clarityId: string}
+     */
+    public function analytics(): array;
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Shared/Application/Port/TermsDto.php')"
+cat > 'src/Shared/Application/Port/TermsDto.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\Application\Port;
+
+final readonly class TermsDto
+{
+    public function __construct(
+        public string $slug,
+        public string $title,
+        public string $content,
+    ) {
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Shared/Application/Port/TermsProviderInterface.php')"
+cat > 'src/Shared/Application/Port/TermsProviderInterface.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\Application\Port;
+
+interface TermsProviderInterface
+{
+    /**
+     * @return TermsDto|null the published document as visitors see it now
+     */
+    public function current(string $slug): ?TermsDto;
 }
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Shared/Infrastructure/Messenger/CommandBus.php')"
@@ -27876,6 +34886,52 @@ final class QueryBus implements QueryBusInterface
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'src/Shared/Infrastructure/Messenger/ValidateMessageMiddleware.php')"
+cat > 'src/Shared/Infrastructure/Messenger/ValidateMessageMiddleware.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\Infrastructure\Messenger;
+
+use App\Shared\Application\Port\MessageValidatorInterface;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
+use Symfony\Component\Messenger\Middleware\StackInterface;
+use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Exception\ValidationFailedException;
+
+final class ValidateMessageMiddleware implements MiddlewareInterface
+{
+    /**
+     * @param iterable<MessageValidatorInterface> $validators
+     */
+    public function __construct(
+        #[AutowireIterator(MessageValidatorInterface::class)]
+        private readonly iterable $validators,
+    ) {
+    }
+
+    #[\Override]
+    public function handle(Envelope $envelope, StackInterface $stack): Envelope
+    {
+        $message = $envelope->getMessage();
+        $violations = new ConstraintViolationList();
+        foreach ($this->validators as $validator) {
+            if ($message instanceof ($validator::messageClass())) {
+                $violations->addAll($validator->validate($message));
+            }
+        }
+
+        if (\count($violations) > 0) {
+            throw new ValidationFailedException($message, $violations);
+        }
+
+        return $stack->next()->handle($envelope, $stack);
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'src/Shared/Presentation/LayoutProps.php')"
 cat > 'src/Shared/Presentation/LayoutProps.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -27884,6 +34940,8 @@ declare(strict_types=1);
 
 namespace App\Shared\Presentation;
 
+use App\Shared\Application\Port\FooterDocumentsProviderInterface;
+use App\Shared\Application\Port\SiteSettingsInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
@@ -27897,6 +34955,8 @@ final class LayoutProps
         private readonly UrlGeneratorInterface $urls,
         private readonly Security $security,
         private readonly CsrfTokenManagerInterface $tokens,
+        private readonly FooterDocumentsProviderInterface $footerDocuments,
+        private readonly SiteSettingsInterface $siteSettings,
     ) {
     }
 
@@ -27914,12 +34974,19 @@ final class LayoutProps
             'catalogUrl' => $this->urls->generate('game_index'),
             'newestUrl' => $this->urls->generate('game_index', ['sort' => 'newest']),
             'loginUrl' => $user ? null : $this->urls->generate('app_login'),
+            'registerUrl' => $user ? null : $this->urls->generate('app_register'),
             'panelUrl' => $user ? $this->urls->generate('panel_index') : null,
             'adminUrl' => $isAdmin ? $this->urls->generate('admin_index') : null,
             'logoutUrl' => $user ? $this->urls->generate('app_logout') : null,
             'logoutToken' => $user ? $this->tokens->getToken('logout')->getValue() : null,
             'username' => $user?->getUserIdentifier(),
             'isAdmin' => $isAdmin,
+            'blogUrl' => $this->urls->generate('blog_index'),
+            'analytics' => $this->siteSettings->analytics(),
+            'footer' => [
+                'documents' => $this->footerDocuments->documents(),
+                'patroniteUrl' => $this->siteSettings->patroniteUrl(),
+            ],
             'newsletter' => [
                 'subscribeUrl' => $this->urls->generate('newsletter_subscribe'),
                 'unsubscribeUrl' => $this->urls->generate('newsletter_unsubscribe_request'),
@@ -28325,6 +35392,7 @@ cat > 'templates/app.html.twig' <<'__KONIEC_PLIKU__'
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><rect width=%22128%22 height=%22128%22 rx=%2228%22 fill=%22%235C94FC%22 stroke=%22%23000%22 stroke-width=%228%22/><text x=%2220%22 y=%2288%22 font-size=%2272%22 fill=%22%23FFCC00%22 stroke=%22%23000%22 stroke-width=%224%22 font-family=%22monospace%22 font-weight=%22bold%22>PJ</text></svg>">
         <link rel="stylesheet" href="{{ asset('styles/app.css') }}">
         {{ importmap('app') }}
+        {{ google_site_verification_meta() }}
     </head>
     <body>
         <div id="app" {{ react_component(component, props) }}></div>
@@ -28335,6 +35403,39 @@ __KONIEC_PLIKU__
 mkdir -p "$(dirname 'templates/bundles/TwigBundle/Exception/error404.html.twig')"
 cat > 'templates/bundles/TwigBundle/Exception/error404.html.twig' <<'__KONIEC_PLIKU__'
 {{ include('app.html.twig', {component: 'Error404', props: error404_props()}) }}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'templates/bundles/TwigBundle/Exception/error500.html.twig')"
+cat > 'templates/bundles/TwigBundle/Exception/error500.html.twig' <<'__KONIEC_PLIKU__'
+{# Shown only when debug is off. It must not depend on the database, React or the layout, because any of them may be the cause of the error. #}
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Błąd serwera — Poziom Jeden</title>
+    <style>
+        @font-face { font-family: 'Press Start 2P'; src: url('{{ asset('fonts/press-start-2p-latin.woff2') }}') format('woff2'); }
+        @font-face { font-family: 'Press Start 2P'; src: url('{{ asset('fonts/press-start-2p-latin-ext.woff2') }}') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: #5C94FC; font-family: system-ui, sans-serif; color: #000; text-align: center; }
+        main { width: min(640px, 100%); padding: 2.5rem 1.5rem; background: #fff; border: 4px solid #000; border-radius: 28px; box-shadow: 10px 10px 0 #000; }
+        .code { margin: 0 0 1.5rem; font: clamp(3rem, 14vw, 6rem)/1.2 'Press Start 2P', monospace; color: #FF0000; text-shadow: 5px 5px 0 #000; }
+        h1 { margin: 0 0 1rem; font: clamp(1rem, 4vw, 1.5rem)/1.6 'Press Start 2P', monospace; }
+        p { margin: 0 0 2rem; font-weight: 700; line-height: 1.6; }
+        a { display: inline-block; padding: 0.9rem 1.8rem; background: #00A000; color: #fff; border: 4px solid #000; border-radius: 12px; box-shadow: 6px 6px 0 #000; font-weight: 900; text-transform: uppercase; text-decoration: none; }
+        a:active { transform: translate(4px, 4px); box-shadow: 2px 2px 0 #000; }
+    </style>
+</head>
+<body>
+    <main>
+        <p class="code">500</p>
+        <h1>Coś się zawiesiło</h1>
+        <p>Po naszej stronie wystąpił błąd. Spróbuj ponownie za chwilę.</p>
+        <a href="/gry">Wróć do katalogu</a>
+    </main>
+</body>
+</html>
 __KONIEC_PLIKU__
 mkdir -p "$(dirname 'tests/Application/BusTest.php')"
 cat > 'tests/Application/BusTest.php' <<'__KONIEC_PLIKU__'
@@ -28433,6 +35534,23 @@ final class BusTest extends KernelTestCase
         $this->commands->dispatch(new DeleteDictionaryEntryCommand($ids['roguelike']));
     }
 
+    public function testTheTypeNameComesFromTheDictionary(): void
+    {
+        $this->commands->dispatch(new CreateDictionaryEntryCommand('type', 'survival', 'Przetrwanie'));
+        $this->commands->dispatch(new CreateDictionaryEntryCommand('type', 'puzzle'));
+
+        $labels = array_column($this->queries->ask(new SearchCatalogQuery())['types'], 'label', 'value');
+        self::assertSame('Przetrwanie', $labels['survival']);
+        self::assertSame('Puzzle', $labels['puzzle']);
+    }
+
+    public function testDuplicateDictionaryValueIsRejectedByTheValidator(): void
+    {
+        $this->expectException(ValidationFailedException::class);
+        $this->expectExceptionMessage('Ta wartość już istnieje w słowniku.');
+        $this->commands->dispatch(new CreateDictionaryEntryCommand('type', 'rpg'));
+    }
+
     private function userId(string $name): Uuid
     {
         return $this->queries->ask(new GetUserIdByEmailQuery($name.'@poziomjeden.pl'));
@@ -28457,7 +35575,7 @@ use PHPUnit\Framework\TestCase;
 
 final class LayerDependenciesTest extends TestCase
 {
-    private const MODULES = ['Auth', 'Catalog/Dictionary', 'Catalog/Game', 'Newsletter', 'Shared'];
+    private const MODULES = ['Auth', 'Blog', 'Catalog/Dictionary', 'Catalog/Game', 'Legal', 'Newsletter', 'Settings', 'Shared'];
     private const HTTP = ['Symfony\Component\HttpFoundation', 'Symfony\Component\HttpKernel'];
     private const FORBIDDEN_LAYERS = [
         'Domain' => ['Application', 'Infrastructure', 'Presentation'],
@@ -28499,20 +35617,24 @@ final class LayerDependenciesTest extends TestCase
 
     public static function provideModules(): iterable
     {
-        yield 'Auth' => ['Auth', ['App\Catalog']];
-        yield 'Dictionary' => ['Catalog/Dictionary', ['App\Catalog\Game', 'App\Auth']];
-        yield 'Newsletter' => ['Newsletter', ['App\Auth', 'App\Catalog']];
-        yield 'Shared' => ['Shared', ['App\Auth', 'App\Catalog', 'App\Newsletter']];
+        yield 'Auth' => ['Auth', ['App\Catalog', 'App\Blog', 'App\Legal', 'App\Newsletter', 'App\Settings']];
+        yield 'Blog' => ['Blog', ['App\Auth', 'App\Catalog', 'App\Legal', 'App\Newsletter', 'App\Settings']];
+        yield 'Dictionary' => ['Catalog/Dictionary', ['App\Catalog\Game', 'App\Auth', 'App\Blog', 'App\Legal', 'App\Newsletter', 'App\Settings']];
+        yield 'Game' => ['Catalog/Game', ['App\Blog', 'App\Legal', 'App\Newsletter', 'App\Settings']];
+        yield 'Legal' => ['Legal', ['App\Auth', 'App\Blog', 'App\Catalog', 'App\Newsletter', 'App\Settings']];
+        yield 'Newsletter' => ['Newsletter', ['App\Auth', 'App\Blog', 'App\Catalog', 'App\Legal', 'App\Settings']];
+        yield 'Settings' => ['Settings', ['App\Auth', 'App\Blog', 'App\Catalog', 'App\Legal', 'App\Newsletter']];
+        yield 'Shared' => ['Shared', ['App\Auth', 'App\Blog', 'App\Catalog', 'App\Legal', 'App\Newsletter', 'App\Settings']];
     }
 
     public function testSourcesAreSplitIntoModules(): void
     {
         $source = \dirname(__DIR__, 2).'/src/';
-        $directories = [...glob($source.'{Auth,Newsletter,Shared}', \GLOB_ONLYDIR | \GLOB_BRACE) ?: [], ...glob($source.'Catalog/*', \GLOB_ONLYDIR) ?: []];
+        $directories = [...glob($source.'{Auth,Blog,Legal,Newsletter,Settings,Shared}', \GLOB_ONLYDIR | \GLOB_BRACE) ?: [], ...glob($source.'Catalog/*', \GLOB_ONLYDIR) ?: []];
         $modules = array_map(static fn (string $path): string => substr($path, \strlen($source)), $directories);
 
         self::assertEqualsCanonicalizing(self::MODULES, $modules);
-        self::assertCount(4, glob($source.'*', \GLOB_ONLYDIR) ?: []);
+        self::assertCount(7, glob($source.'*', \GLOB_ONLYDIR) ?: []);
     }
 
     /**
@@ -28541,6 +35663,55 @@ final class LayerDependenciesTest extends TestCase
         }
 
         return $found;
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Architecture/ReactControllersTest.php')"
+cat > 'tests/Architecture/ReactControllersTest.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Architecture;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class ReactControllersTest extends TestCase
+{
+    // UX React imports the default export of every file in this directory.
+    // One missing default export stops the whole interface.
+    #[DataProvider('controllers')]
+    public function testControllerHasDefaultExport(string $path): void
+    {
+        self::assertMatchesRegularExpression('/^export default /m', (string) file_get_contents($path));
+    }
+
+    // Symfony rejects a stateless CSRF token without its cookie once the
+    // session has used one, for example at login.
+    #[DataProvider('communityForms')]
+    public function testFetchSendsTheCsrfCookie(string $name): void
+    {
+        $source = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/react/controllers/'.$name.'.js');
+
+        self::assertStringContainsString('csrfFormData(', $source);
+        self::assertStringNotContainsString("append('_csrf_token'", $source);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function communityForms(): iterable
+    {
+        yield 'rating' => ['GameRating'];
+        yield 'comments' => ['GameComments'];
+        yield 'report' => ['GameReport'];
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function controllers(): iterable
+    {
+        foreach (glob(\dirname(__DIR__, 2).'/assets/react/controllers/*.js') ?: [] as $path) {
+            yield basename($path) => [$path];
+        }
     }
 }
 __KONIEC_PLIKU__
@@ -28600,6 +35771,339 @@ final class CliTest extends KernelTestCase
         $tester->execute($input);
 
         return $tester;
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Controller/BlogControllerTest.php')"
+cat > 'tests/Controller/BlogControllerTest.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use App\Tests\Support\ReactPropsTrait;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+final class BlogControllerTest extends WebTestCase
+{
+    use ReactPropsTrait;
+
+    public function testBlogIndexAndArticle(): void
+    {
+        $client = static::createClient();
+        $crawler = $client->request('GET', '/blog');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('Blog', $this->reactComponent($crawler));
+        $props = $this->reactProps($crawler);
+        self::assertSame('/blog', $props['blogUrl']);
+        self::assertSame(['Pierwszy wpis na blogu Poziom Jeden', 'Jak powstaje katalog gier'], array_column($props['articles'], 'title'));
+        self::assertSame('/blog/pierwszy-wpis', $props['articles'][0]['url']);
+        self::assertSame('01.01.2027', $props['articles'][0]['publishedAtDisplay']);
+        self::assertSame('Krótkie powitanie i wyjaśnienie, co będzie pojawiać się w tym miejscu.', $props['articles'][0]['excerpt']);
+
+        $crawler = $client->request('GET', '/blog/pierwszy-wpis');
+        self::assertResponseIsSuccessful();
+        self::assertSame('BlogPost', $this->reactComponent($crawler));
+        $props = $this->reactProps($crawler);
+        self::assertSame('Pierwszy wpis na blogu Poziom Jeden — Poziom Jeden', $props['title']);
+        self::assertSame('Pierwszy wpis na blogu Poziom Jeden', $props['article']['title']);
+        self::assertSame('01.01.2027', $props['article']['publishedAtDisplay']);
+        self::assertCount(3, $props['article']['paragraphs']);
+        self::assertStringContainsString('content/blog/', $props['article']['paragraphs'][0]);
+    }
+
+    public function testUnknownArticleIsNotFound(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/blog/nie-ma-takiego-wpisu');
+
+        self::assertResponseStatusCodeSame(404);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Controller/ErrorPageTest.php')"
+cat > 'tests/Controller/ErrorPageTest.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use Symfony\Bridge\Twig\ErrorRenderer\TwigErrorRenderer;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\ErrorHandler\ErrorRenderer\HtmlErrorRenderer;
+
+final class ErrorPageTest extends KernelTestCase
+{
+    public function testProductionShowsTheCustomPageWithoutDetails(): void
+    {
+        $html = $this->render(false);
+
+        self::assertStringContainsString('Coś się zawiesiło', $html);
+        self::assertStringContainsString('href="/gry"', $html);
+        self::assertStringNotContainsString('tajny szczegół', $html);
+    }
+
+    public function testDebugModeKeepsTheSymfonyExceptionPage(): void
+    {
+        $html = $this->render(true);
+
+        self::assertStringNotContainsString('<h1>Coś się zawiesiło</h1>', $html);
+        self::assertStringContainsString('tajny szczegół', $html);
+    }
+
+    private function render(bool $debug): string
+    {
+        $renderer = new TwigErrorRenderer(static::getContainer()->get('twig'), new HtmlErrorRenderer($debug), $debug);
+
+        return $renderer->render(new \RuntimeException('tajny szczegół'))->getAsString();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Controller/GameCommunityTest.php')"
+cat > 'tests/Controller/GameCommunityTest.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use App\Auth\Domain\Repository\UserRepositoryInterface;
+use App\Catalog\Game\Domain\Entity\GameComment;
+use App\Catalog\Game\Domain\Entity\GameRating;
+use App\Catalog\Game\Domain\Entity\GameReport;
+use App\Tests\Support\DatabaseTransaction;
+use App\Tests\Support\ReactPropsTrait;
+use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Mime\Email;
+
+final class GameCommunityTest extends WebTestCase
+{
+    use DatabaseTransaction;
+    use ReactPropsTrait;
+
+    private KernelBrowser $client;
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        $this->client = static::createClient([], ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
+        $this->client->disableReboot();
+        static::getContainer()->get('cache.rate_limiter')->clear();
+        $this->beginTransaction();
+    }
+
+    public function testGuestCannotRateOrComment(): void
+    {
+        $ratings = $this->total(GameRating::class);
+        $comments = $this->total(GameComment::class);
+
+        $this->post('/gry/celeste/ocena', ['value' => 5]);
+        self::assertResponseRedirects('/login');
+        $this->post('/gry/celeste/komentarze', ['content' => 'Treść']);
+        self::assertResponseRedirects('/login');
+
+        self::assertSame($ratings, $this->total(GameRating::class));
+        self::assertSame($comments, $this->total(GameComment::class));
+    }
+
+    public function testRatingCanBeChanged(): void
+    {
+        $this->logIn('dev');
+        $ratings = $this->total(GameRating::class);
+
+        $this->post('/gry/celeste/ocena', ['value' => 2]);
+        self::assertResponseIsSuccessful();
+        // The fixtures hold one rating of Celeste: 5, by the admin.
+        self::assertSame(['average' => 3.5, 'count' => 2, 'userRating' => 2], $this->json()['rating']);
+
+        $this->post('/gry/celeste/ocena', ['value' => 4]);
+        self::assertSame(['average' => 4.5, 'count' => 2, 'userRating' => 4], $this->json()['rating']);
+        self::assertSame($ratings + 1, $this->total(GameRating::class));
+    }
+
+    public function testRatingOutOfRangeAndUnknownGame(): void
+    {
+        $this->logIn('dev');
+
+        $this->post('/gry/celeste/ocena', ['value' => 6]);
+        self::assertResponseStatusCodeSame(422);
+        $this->post('/gry/nie-ma/ocena', ['value' => 3]);
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testCommentIsListedAndOnlyTheAuthorOrAnAdminDeletesIt(): void
+    {
+        $this->logIn('dev');
+        $this->post('/gry/celeste/komentarze', ['content' => '  Dobra gra  ']);
+        self::assertResponseIsSuccessful();
+
+        $comment = $this->commentsOf('celeste')[0];
+        self::assertSame('Dobra gra', $comment['content']);
+        self::assertTrue($comment['canDelete']);
+
+        $this->logIn('dev2');
+        self::assertFalse($this->commentsOf('celeste')[0]['canDelete']);
+        $this->post($comment['deleteUrl']);
+        self::assertResponseStatusCodeSame(403);
+        self::assertCount(1, $this->commentsOf('celeste'));
+
+        $this->logIn('admin');
+        $this->post($comment['deleteUrl']);
+        self::assertResponseIsSuccessful();
+        self::assertCount(0, $this->commentsOf('celeste'));
+    }
+
+    #[DataProvider('invalidComments')]
+    public function testInvalidComment(string $content): void
+    {
+        $this->logIn('dev');
+        $comments = $this->total(GameComment::class);
+
+        $this->post('/gry/celeste/komentarze', ['content' => $content]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame($comments, $this->total(GameComment::class));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function invalidComments(): iterable
+    {
+        yield 'blank' => ['   '];
+        yield 'too long' => [str_repeat('a', 1001)];
+    }
+
+    public function testGuestReportIsSavedAndSentToSupport(): void
+    {
+        $reports = $this->total(GameReport::class);
+
+        $this->post('/gry/celeste/zgloszenia', $this->report());
+
+        self::assertResponseIsSuccessful();
+        self::assertSame($reports + 1, $this->total(GameReport::class));
+        self::assertEmailCount(1);
+        $email = self::getMailerMessage();
+        self::assertInstanceOf(Email::class, $email);
+        self::assertEmailAddressContains($email, 'To', 'support@poziomjeden.pl');
+        self::assertEmailAddressContains($email, 'Reply-To', 'gosc@example.com');
+    }
+
+    public function testHoneypotAndInvalidReportSaveNothing(): void
+    {
+        $reports = $this->total(GameReport::class);
+
+        $this->post('/gry/celeste/zgloszenia', ['website' => 'http://spam.example'] + $this->report());
+        self::assertResponseIsSuccessful();
+        $this->post('/gry/celeste/zgloszenia', ['reason' => 'zly-powod'] + $this->report());
+        self::assertResponseStatusCodeSame(422);
+
+        self::assertSame($reports, $this->total(GameReport::class));
+        self::assertEmailCount(0);
+    }
+
+    public function testOnlyAnAdminResolvesReports(): void
+    {
+        $this->logIn('admin');
+        $open = array_values(array_filter($this->props('/admin')['reports'], static fn (array $report): bool => !$report['resolved']));
+        self::assertCount(1, $open);
+
+        $this->logIn('dev');
+        $this->post($open[0]['resolveUrl']);
+        self::assertResponseStatusCodeSame(403);
+
+        $this->logIn('admin');
+        $this->post($open[0]['resolveUrl']);
+        self::assertResponseRedirects('/admin');
+        self::assertSame([true, true], array_column($this->props('/admin')['reports'], 'resolved'));
+    }
+
+    public function testWrongCsrfTokenIsRejected(): void
+    {
+        $this->logIn('dev');
+
+        foreach (['/gry/celeste/ocena', '/gry/celeste/komentarze', '/gry/celeste/zgloszenia'] as $url) {
+            $this->client->request('POST', $url, ['_csrf_token' => 'wrong'], server: ['HTTP_SEC_FETCH_SITE' => 'cross-site']);
+            self::assertResponseStatusCodeSame(403);
+        }
+    }
+
+    public function testReportRateLimit(): void
+    {
+        for ($i = 0; $i < 5; ++$i) {
+            $this->post('/gry/celeste/zgloszenia', $this->report());
+            self::assertResponseIsSuccessful();
+        }
+
+        $this->post('/gry/celeste/zgloszenia', $this->report());
+        self::assertResponseStatusCodeSame(429);
+    }
+
+    #[TestWith(['/gry/celeste/ocena', ['value' => 3]])]
+    #[TestWith(['/gry/celeste/komentarze', ['content' => 'Treść']])]
+    public function testRatingAndCommentRateLimit(string $url, array $data): void
+    {
+        $this->logIn('dev');
+        for ($i = 0; $i < 10; ++$i) {
+            $this->post($url, $data);
+            self::assertResponseIsSuccessful();
+        }
+
+        $this->post($url, $data);
+        self::assertResponseStatusCodeSame(429);
+    }
+
+    /**
+     * @param array<string, string|int> $data
+     */
+    private function post(string $url, array $data = []): void
+    {
+        $this->client->request('POST', $url, $data + ['_csrf_token' => 'csrf-token']);
+    }
+
+    private function logIn(string $name): void
+    {
+        $user = static::getContainer()->get(UserRepositoryInterface::class)->findOneByEmail($name.'@poziomjeden.pl');
+        self::assertNotNull($user);
+        $this->client->loginUser($user);
+    }
+
+    /** @param class-string $entity */
+    private function total(string $entity): int
+    {
+        return static::getContainer()->get(EntityManagerInterface::class)->getRepository($entity)->count();
+    }
+
+    /** @return array<string, mixed> */
+    private function props(string $url): array
+    {
+        $crawler = $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+
+        return $this->reactProps($crawler);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function commentsOf(string $slug): array
+    {
+        return $this->props('/gry/'.$slug)['comments']['items'];
+    }
+
+    /** @return array<string, mixed> */
+    private function json(): array
+    {
+        return json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+    }
+
+    /** @return array<string, string> */
+    private function report(): array
+    {
+        return ['reason' => 'blad', 'description' => 'Zła data premiery.', 'contactEmail' => 'gosc@example.com'];
     }
 }
 __KONIEC_PLIKU__
@@ -28833,6 +36337,227 @@ final class GameControllerTest extends WebTestCase
         self::assertSame(['title' => 'Hades', 'developer' => 'Supergiant Games', 'releaseYear' => '2020', 'detailUrl' => '/gry/hades'], $related);
 
         self::assertNull($this->reactProps($client->request('GET', '/gry/celeste'))['relatedHeading']);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Controller/GameFormTagsTest.php')"
+cat > 'tests/Controller/GameFormTagsTest.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use App\Auth\Domain\Repository\UserRepositoryInterface;
+use App\Tests\Support\ReactPropsTrait;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+final class GameFormTagsTest extends WebTestCase
+{
+    use ReactPropsTrait;
+
+    public function testFormKnowsTheTagsOfTheCatalog(): void
+    {
+        $client = static::createClient();
+        $user = static::getContainer()->get(UserRepositoryInterface::class)->findOneByEmail('dev@poziomjeden.pl');
+        self::assertNotNull($user);
+        $client->loginUser($user);
+
+        $tags = $this->reactProps($client->request('GET', '/panel/gry/nowa'))['knownTags'];
+
+        self::assertIsArray($tags);
+        self::assertContains('Pixel art', $tags);
+        self::assertSame(array_values(array_unique($tags)), $tags);
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Controller/GameMediaTest.php')"
+cat > 'tests/Controller/GameMediaTest.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use App\Auth\Domain\Repository\UserRepositoryInterface;
+use App\Catalog\Game\Application\Port\MediaStorageInterface;
+use App\Catalog\Game\Domain\Repository\GameRepositoryInterface;
+use App\Tests\Support\DatabaseTransaction;
+use App\Tests\Support\InMemoryMediaStorage;
+use App\Tests\Support\ReactPropsTrait;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+
+final class GameMediaTest extends WebTestCase
+{
+    use DatabaseTransaction;
+    use ReactPropsTrait;
+
+    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+    private KernelBrowser $client;
+    private InMemoryMediaStorage $storage;
+    private string $token;
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        $this->client = static::createClient([], ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
+        $this->client->disableReboot();
+        $this->beginTransaction();
+
+        // Psalm reads the dev container, where the interface is the S3 storage.
+        /** @var object $storage */
+        $storage = static::getContainer()->get(MediaStorageInterface::class);
+        self::assertInstanceOf(InMemoryMediaStorage::class, $storage);
+        $this->storage = $storage;
+
+        $user = static::getContainer()->get(UserRepositoryInterface::class)->findOneByEmail('admin@poziomjeden.pl');
+        self::assertNotNull($user);
+        $this->client->loginUser($user);
+        $this->token = $this->props('/panel/gry/nowa')['csrfToken'];
+    }
+
+    public function testMediaAreStoredShownRemovedAndDeletedWithTheGame(): void
+    {
+        $id = $this->create([$this->upload((string) base64_decode(self::PNG), 'a.png'), $this->upload("\0\0\0\x18ftypmp42\0\0\0\0mp42isom", 'b.mp4')]);
+
+        $media = $this->props('/gry/media-game')['media'];
+        self::assertSame(['image', 'video'], array_column($media, 'type'));
+        self::assertStringStartsWith('/media/'.$id.'/', $media[0]['url']);
+        self::assertCount(2, $this->storage->files);
+
+        $saved = $this->props('/panel/gry/'.$id.'/edycja')['game']['media'];
+        $this->client->request('POST', '/panel/api/gry/'.$id, ['removeMedia' => [$saved[0]['id']]] + $this->fields());
+        self::assertResponseIsSuccessful();
+        self::assertSame(['video'], array_column($this->props('/gry/media-game')['media'], 'type'));
+        self::assertCount(1, $this->storage->files);
+
+        $this->client->request('POST', '/panel/api/gry/'.$id.'/usun', ['_csrf_token' => $this->token]);
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->storage->files);
+    }
+
+    public function testOtherFileTypesAreRejected(): void
+    {
+        $this->client->request('POST', '/panel/api/gry', $this->fields(), ['media' => [$this->upload('<svg xmlns="http://www.w3.org/2000/svg"/>', 'a.svg')]]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame([], $this->storage->files);
+    }
+
+    public function testAGameHasAtMostEightMedia(): void
+    {
+        $png = (string) base64_decode(self::PNG);
+        $this->client->request('POST', '/panel/api/gry', $this->fields(), ['media' => array_map(fn (int $i): UploadedFile => $this->upload($png, $i.'.png'), range(1, 9))]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertNull(static::getContainer()->get(GameRepositoryInterface::class)->findBySlug('media-game'));
+    }
+
+    /** @param list<UploadedFile> $media */
+    private function create(array $media): string
+    {
+        $this->client->request('POST', '/panel/api/gry', $this->fields(), ['media' => $media]);
+        self::assertResponseStatusCodeSame(201);
+
+        return json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)['id'];
+    }
+
+    private function upload(string $content, string $name): UploadedFile
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'media');
+        file_put_contents($file, $content);
+
+        return new UploadedFile($file, $name, null, null, true);
+    }
+
+    /** @return array<string, mixed> */
+    private function props(string $url): array
+    {
+        $crawler = $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+
+        return $this->reactProps($crawler);
+    }
+
+    /** @return array<string, mixed> */
+    private function fields(): array
+    {
+        return ['_csrf_token' => $this->token, 'title' => 'Media game', 'slug' => 'media-game', 'tagline' => 'Tagline', 'description' => 'Description', 'developer' => 'Developer', 'types' => ['action'], 'releaseDate' => '2026-01-02'];
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Controller/LegalControllerTest.php')"
+cat > 'tests/Controller/LegalControllerTest.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use App\Tests\Support\ReactPropsTrait;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+final class LegalControllerTest extends WebTestCase
+{
+    use ReactPropsTrait;
+
+    public function testLegalPagesComeFromTheDatabase(): void
+    {
+        $client = static::createClient();
+
+        foreach (['regulamin' => 'Regulamin', 'polityka-prywatnosci' => 'Polityka prywatności', 'polityka-cookies' => 'Polityka cookies'] as $slug => $title) {
+            $crawler = $client->request('GET', '/dokumenty/'.$slug);
+
+            self::assertResponseIsSuccessful();
+            self::assertSame('LegalDocument', $this->reactComponent($crawler));
+            $props = $this->reactProps($crawler);
+            self::assertSame($title.' — Poziom Jeden', $props['title']);
+            self::assertSame($slug, $props['document']['slug']);
+            self::assertSame($title, $props['document']['title']);
+            if ('regulamin' === $slug) {
+                self::assertGreaterThanOrEqual(12, \count($props['document']['paragraphs']));
+            } else {
+                self::assertCount(3, $props['document']['paragraphs']);
+                self::assertStringContainsString('Lorem ipsum', $props['document']['paragraphs'][0]);
+            }
+            self::assertCount(3, $props['footer']['documents']);
+            $index = array_search($slug, array_column($props['footer']['documents'], 'slug'), true);
+            self::assertIsInt($index);
+            self::assertSame($props['document']['paragraphs'], $props['footer']['documents'][$index]['paragraphs']);
+        }
+
+        $client->request('GET', '/dokumenty/nie-istnieje');
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testLegalPopupAndCookieConsentComponentsExist(): void
+    {
+        $dir = static::getContainer()->getParameter('kernel.project_dir').'/assets/react/controllers/';
+
+        $layout = (string) file_get_contents($dir.'Layout.js');
+        self::assertStringContainsString('LegalDocumentModal', $layout);
+        self::assertStringContainsString('CookieConsent', $layout);
+        self::assertStringContainsString('Ustawienia cookies', $layout);
+
+        $modal = (string) file_get_contents($dir.'LegalDocumentModal.js');
+        self::assertStringContainsString("role: 'dialog'", $modal);
+        self::assertStringContainsString("'aria-modal': 'true'", $modal);
+        self::assertStringContainsString("event.key === 'Escape'", $modal);
+
+        $register = (string) file_get_contents($dir.'Register.js');
+        self::assertStringContainsString('LegalDocumentLink', $register);
+        self::assertStringNotContainsString('target: \'_blank\'', $register);
+
+        $consent = (string) file_get_contents($dir.'CookieConsent.js');
+        self::assertStringContainsString('poziomjeden.cookieConsent', $consent);
+        self::assertStringContainsString('Akceptuj wszystkie', $consent);
+        self::assertStringContainsString('Odrzuć wszystkie', $consent);
+        self::assertStringContainsString('Zapisz wybór', $consent);
+        self::assertStringContainsString('loadAnalyticsScripts', $consent);
+        self::assertStringContainsString('loadMarketingScripts', $consent);
     }
 }
 __KONIEC_PLIKU__
@@ -29280,6 +37005,323 @@ final class PanelTest extends WebTestCase
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Controller/RegistrationControllerTest.php')"
+cat > 'tests/Controller/RegistrationControllerTest.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use App\Auth\Domain\Entity\User;
+use App\Auth\Domain\Repository\TermsAcceptanceRepositoryInterface;
+use App\Auth\Domain\Repository\UserRepositoryInterface;
+use App\Tests\Support\DatabaseTransaction;
+use App\Tests\Support\ReactPropsTrait;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Symfony\Component\Mime\Email;
+
+final class RegistrationControllerTest extends WebTestCase
+{
+    use ClockSensitiveTrait;
+    use DatabaseTransaction;
+    use ReactPropsTrait;
+
+    private KernelBrowser $client;
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        $this->client = static::createClient([], ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
+        $this->client->disableReboot();
+        static::getContainer()->get('cache.rate_limiter')->clear();
+        $this->beginTransaction();
+    }
+
+    public function testRegisterPageLinksToRegulationsAndFooter(): void
+    {
+        $crawler = $this->client->request('GET', '/rejestracja');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('Register', $this->reactComponent($crawler));
+        $props = $this->reactProps($crawler);
+        self::assertSame('Rejestracja — Poziom Jeden', $props['title']);
+        self::assertSame('/rejestracja', $props['registerUrl']);
+        self::assertSame('csrf-token', $props['csrfToken']);
+        self::assertSame('/login', $props['loginUrl']);
+        self::assertSame('/rejestracja', $props['registerUrl']);
+        self::assertSame('/dokumenty/regulamin', $props['regulationsUrl']);
+        self::assertSame('/blog', $props['blogUrl']);
+
+        self::assertSame([
+            ['regulamin', 'Regulamin', '/dokumenty/regulamin'],
+            ['polityka-prywatnosci', 'Polityka prywatności', '/dokumenty/polityka-prywatnosci'],
+            ['polityka-cookies', 'Polityka cookies', '/dokumenty/polityka-cookies'],
+        ], array_map(
+            static fn (array $document): array => [$document['slug'], $document['title'], $document['url']],
+            $props['footer']['documents'],
+        ));
+        $documents = array_column($props['footer']['documents'], 'paragraphs', 'slug');
+        self::assertGreaterThanOrEqual(12, \count($documents['regulamin']));
+        foreach (['polityka-prywatnosci', 'polityka-cookies'] as $slug) {
+            self::assertCount(3, $documents[$slug]);
+            self::assertStringContainsString('Lorem ipsum', $documents[$slug][0]);
+        }
+        self::assertSame('https://patronite.pl/', $props['footer']['patroniteUrl']);
+    }
+
+    public function testRegisterActivateAndLogin(): void
+    {
+        $this->register(' Nowy@Example.com ', 'tajnehaslo1');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            ['message' => 'Sprawdź skrzynkę. Wysłaliśmy wiadomość z odnośnikiem aktywacyjnym.'],
+            json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR),
+        );
+        self::assertEmailCount(1);
+        self::assertEmailAddressContains($this->email(), 'To', 'nowy@example.com');
+        self::assertEmailAddressContains($this->email(), 'From', 'newsletter@poziomjeden.pl');
+
+        $user = $this->user('nowy@example.com');
+        self::assertFalse($user->isActivated());
+        $token = $user->getActivationToken();
+        self::assertNotNull($token);
+        self::assertEmailTextBodyContains($this->email(), '/rejestracja/aktywacja/'.$token);
+
+        // Opening the link does not activate the account, because mail scanners open links.
+        $crawler = $this->client->request('GET', '/rejestracja/aktywacja/'.$token);
+        self::assertResponseIsSuccessful();
+        self::assertSame('ActivationPage', $this->reactComponent($crawler));
+        $props = $this->reactProps($crawler);
+        self::assertSame('Aktywuj konto', $props['heading']);
+        self::assertSame('Aktywuj konto', $props['buttonLabel']);
+        self::assertSame('/rejestracja/aktywacja/'.$token, $props['actionUrl']);
+        self::assertStringContainsString('nowy@example.com', $props['message']);
+        self::assertFalse($this->user('nowy@example.com')->isActivated());
+
+        $this->login('nowy@example.com', 'tajnehaslo1');
+        self::assertResponseRedirects('/login');
+        $this->client->followRedirect();
+        self::assertSame('Konto nie jest jeszcze aktywne. Otwórz odnośnik z wiadomości e-mail.', $this->reactProps($this->client->getCrawler())['error']);
+        $this->client->request('GET', '/panel');
+        self::assertResponseRedirects('/login');
+
+        $this->client->request('POST', '/rejestracja/aktywacja/'.$token, ['_csrf_token' => 'csrf-token']);
+        self::assertResponseIsSuccessful();
+        self::assertSame('ActivationPage', $this->reactComponent($this->client->getCrawler()));
+        $props = $this->reactProps($this->client->getCrawler());
+        self::assertSame('Konto aktywne', $props['heading']);
+        self::assertArrayNotHasKey('actionUrl', $props);
+        self::assertTrue($this->user('nowy@example.com')->isActivated());
+        self::assertNull($this->user('nowy@example.com')->getActivationToken());
+
+        $this->client->request('GET', '/rejestracja/aktywacja/'.$token);
+        self::assertResponseStatusCodeSame(404);
+        $this->client->request('POST', '/rejestracja/aktywacja/'.$token, ['_csrf_token' => 'csrf-token']);
+        self::assertResponseStatusCodeSame(404);
+
+        $this->login('nowy@example.com', 'tajnehaslo1');
+        self::assertResponseRedirects('/panel');
+        $this->client->request('GET', '/panel');
+        self::assertResponseIsSuccessful();
+        self::assertSame('Panel', $this->reactComponent($this->client->getCrawler()));
+    }
+
+    public function testExistingAccountGetsTheSameAnswerWithoutAnotherEmail(): void
+    {
+        $count = $this->userCount();
+        $this->register('dev@poziomjeden.pl', 'innehaslo123');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame($count, $this->userCount());
+        self::assertEmailCount(0);
+        self::assertTrue($this->user('dev@poziomjeden.pl')->isActivated());
+
+        // The password of an active account did not change.
+        $this->login('dev@poziomjeden.pl', 'dev12345');
+        self::assertResponseRedirects('/panel');
+    }
+
+    public function testResendingActivationUpdatesThePasswordAndReusesTheToken(): void
+    {
+        $this->register('nowy@example.com', 'pierwszehaslo');
+        $token = $this->user('nowy@example.com')->getActivationToken();
+        self::assertNotNull($token);
+
+        $this->register('nowy@example.com', 'drugiehaslo123');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, $this->userCount() - 3);
+        self::assertEmailCount(2);
+        self::assertSame($token, $this->user('nowy@example.com')->getActivationToken());
+        self::assertSame($token, $this->submittedToken());
+        self::assertEmailTextBodyContains($this->email(), '/rejestracja/aktywacja/'.$token);
+
+        $this->client->request('POST', '/rejestracja/aktywacja/'.$token, ['_csrf_token' => 'csrf-token']);
+        self::assertResponseIsSuccessful();
+        $this->login('nowy@example.com', 'drugiehaslo123');
+        self::assertResponseRedirects('/panel');
+    }
+
+    public function testInvalidDataCsrfAndUnknownToken(): void
+    {
+        $count = $this->userCount();
+        $this->register('to-nie-email', 'tajnehaslo1');
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('Podaj poprawny adres e-mail.', $this->jsonMessage());
+
+        $this->register('nowy@example.com', 'krotkie');
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('Hasło musi mieć co najmniej 8 znaków.', $this->jsonMessage());
+        self::assertEmailCount(0);
+        self::assertSame($count, $this->userCount());
+
+        $this->client->request('POST', '/rejestracja', [
+            'email' => 'nowy@example.com',
+            'password' => 'tajnehaslo1',
+            '_csrf_token' => 'wrong',
+        ]);
+        self::assertResponseStatusCodeSame(403);
+        self::assertNull(static::getContainer()->get(UserRepositoryInterface::class)->findOneByEmail('nowy@example.com'));
+
+        $this->client->request('GET', '/rejestracja/aktywacja/'.str_repeat('a', 64));
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testActivationLinkExpiresAfterADay(): void
+    {
+        $clock = static::mockTime('2027-01-01 12:00:00');
+        $this->register('nowy@example.com', 'tajnehaslo1');
+        $token = (string) $this->submittedToken();
+
+        $clock->sleep(24 * 3600 - 1);
+        $this->client->request('GET', '/rejestracja/aktywacja/'.$token);
+        self::assertResponseIsSuccessful();
+
+        $clock->sleep(1);
+        $this->client->request('GET', '/rejestracja/aktywacja/'.$token);
+        self::assertResponseStatusCodeSame(404);
+        $this->client->request('POST', '/rejestracja/aktywacja/'.$token, ['_csrf_token' => 'csrf-token']);
+        self::assertResponseStatusCodeSame(404);
+        self::assertFalse($this->user('nowy@example.com')->isActivated());
+
+        // Registering again sends a new link.
+        static::getContainer()->get('cache.rate_limiter')->clear();
+        $this->register('nowy@example.com', 'tajnehaslo1');
+        self::assertNotSame($token, $this->submittedToken());
+        $this->client->request('POST', '/rejestracja/aktywacja/'.$this->submittedToken(), ['_csrf_token' => 'csrf-token']);
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testAcceptedTermsAreSaved(): void
+    {
+        static::mockTime('2027-01-01 12:00:00');
+        $this->register('nowy@example.com', 'tajnehaslo1');
+
+        $acceptances = static::getContainer()->get(TermsAcceptanceRepositoryInterface::class)->findByUser($this->user('nowy@example.com'));
+        self::assertCount(1, $acceptances);
+        self::assertSame('regulamin', $acceptances[0]->getDocumentSlug());
+        self::assertSame('Regulamin', $acceptances[0]->getDocumentTitle());
+        self::assertStringContainsString('Regulamin serwisu', $acceptances[0]->getDocumentContent());
+        self::assertSame('2027-01-01 12:00:00', $acceptances[0]->getAcceptedAt()->format('Y-m-d H:i:s'));
+    }
+
+    public function testRegistrationNeedsTheTerms(): void
+    {
+        $this->client->request('POST', '/rejestracja', ['email' => 'nowy@example.com', 'password' => 'tajnehaslo1', '_csrf_token' => 'csrf-token']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('Zaakceptuj regulamin, aby założyć konto.', $this->jsonMessage());
+        self::assertEmailCount(0);
+        self::assertNull(static::getContainer()->get(UserRepositoryInterface::class)->findOneByEmail('nowy@example.com'));
+    }
+
+    public function testLinksIgnoreTheHostHeader(): void
+    {
+        $this->client->request('POST', '/rejestracja', [
+            'email' => 'nowy@example.com',
+            'password' => 'tajnehaslo1',
+            'termsAccepted' => '1',
+            '_csrf_token' => 'csrf-token',
+        ], server: ['HTTP_HOST' => 'evil.example', 'HTTP_SEC_FETCH_SITE' => 'same-origin']);
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('http://localhost:8080/rejestracja/aktywacja/', (string) $this->email()->getTextBody());
+        self::assertStringNotContainsString('evil.example', (string) $this->email()->getTextBody());
+    }
+
+    public function testRegistrationRateLimit(): void
+    {
+        for ($i = 0; $i < 5; ++$i) {
+            $this->register('gracz'.$i.'@example.com', 'tajnehaslo1');
+            self::assertResponseIsSuccessful();
+        }
+
+        $this->register('gracz5@example.com', 'tajnehaslo1');
+        self::assertResponseStatusCodeSame(429);
+        self::assertEmailCount(5);
+        self::assertNull(static::getContainer()->get(UserRepositoryInterface::class)->findOneByEmail('gracz5@example.com'));
+    }
+
+    private function register(string $email, string $password): void
+    {
+        $this->client->request('POST', '/rejestracja', [
+            'email' => $email,
+            'password' => $password,
+            'termsAccepted' => '1',
+            '_csrf_token' => 'csrf-token',
+        ]);
+    }
+
+    private function login(string $email, string $password): void
+    {
+        $this->client->request('POST', '/login', [
+            'email' => $email,
+            'password' => $password,
+            '_csrf_token' => 'csrf-token',
+        ]);
+    }
+
+    private function user(string $email): User
+    {
+        $user = static::getContainer()->get(UserRepositoryInterface::class)->findOneByEmail($email);
+        self::assertNotNull($user);
+
+        return $user;
+    }
+
+    private function userCount(): int
+    {
+        return static::getContainer()->get(EntityManagerInterface::class)->getRepository(User::class)->count();
+    }
+
+    private function email(): Email
+    {
+        $messages = self::getMailerMessages();
+        $message = end($messages);
+        self::assertInstanceOf(Email::class, $message);
+
+        return $message;
+    }
+
+    private function submittedToken(): ?string
+    {
+        $body = (string) $this->email()->getTextBody();
+        preg_match('#/rejestracja/aktywacja/([a-f0-9]{64})#', $body, $match);
+
+        return $match[1] ?? null;
+    }
+
+    private function jsonMessage(): string
+    {
+        return (string) json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)['message'];
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'tests/Controller/SecurityControllerTest.php')"
 cat > 'tests/Controller/SecurityControllerTest.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -29346,6 +37388,242 @@ final class SecurityControllerTest extends WebTestCase
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Controller/SettingsControllerTest.php')"
+cat > 'tests/Controller/SettingsControllerTest.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use App\Auth\Domain\Repository\UserRepositoryInterface;
+use App\Settings\Domain\Entity\Setting;
+use App\Settings\Domain\Repository\SettingRepositoryInterface;
+use App\Tests\Support\DatabaseTransaction;
+use App\Tests\Support\ReactPropsTrait;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+final class SettingsControllerTest extends WebTestCase
+{
+    use DatabaseTransaction;
+    use ReactPropsTrait;
+
+    private KernelBrowser $client;
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        $this->client = static::createClient([], ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
+        $this->client->disableReboot();
+        $this->beginTransaction();
+    }
+
+    public function testAdminSeesSettingsAndCanSaveThem(): void
+    {
+        $this->logIn('admin');
+        $this->client->request('GET', '/admin');
+        self::assertResponseIsSuccessful();
+        $props = $this->reactProps($this->client->getCrawler());
+
+        self::assertSame([
+            'ga4Id' => '',
+            'gtmId' => '',
+            'metaPixelId' => '',
+            'hotjarId' => '',
+            'clarityId' => '',
+            'googleSiteVerification' => '',
+            'patroniteUrl' => 'https://patronite.pl/',
+        ], $props['settings']);
+        self::assertSame([
+            'ga4Id' => '',
+            'gtmId' => '',
+            'metaPixelId' => '',
+            'hotjarId' => '',
+            'clarityId' => '',
+        ], $props['analytics']);
+        self::assertSame('/admin/ustawienia', $props['settingsSaveUrl']);
+        self::assertSame('csrf-token', $props['settingsCsrfToken']);
+
+        $this->saveSettings([
+            'ga4Id' => ' g-abc123xyz ',
+            'gtmId' => 'gtm-abc123',
+            'metaPixelId' => '1234567890',
+            'hotjarId' => '1234567',
+            'clarityId' => 'abcdefghij',
+            'googleSiteVerification' => 'abcdefghij-klmnopqrst',
+            'patroniteUrl' => 'https://patronite.pl/poziomjeden',
+        ]);
+
+        self::assertResponseRedirects('/admin');
+        $this->client->followRedirect();
+        self::assertSame('Zapisano ustawienia analityki i integracji.', $this->reactProps($this->client->getCrawler())['flashes']['success'][0]);
+
+        $client = $this->client;
+        $client->request('GET', '/gry');
+        self::assertResponseIsSuccessful();
+        $html = (string) $client->getResponse()->getContent();
+        $props = $this->reactProps($client->getCrawler());
+        self::assertSame([
+            'ga4Id' => 'G-ABC123XYZ',
+            'gtmId' => 'GTM-ABC123',
+            'metaPixelId' => '1234567890',
+            'hotjarId' => '1234567',
+            'clarityId' => 'abcdefghij',
+        ], $props['analytics']);
+        $trackingMarkers = [
+            'googletagmanager.com/gtag/js',
+            'googletagmanager.com/gtm.js',
+            'googletagmanager.com/ns.html',
+            "fbq('init'",
+            'facebook.com/tr',
+            'hjid:1234567',
+            'clarity.ms/tag',
+        ];
+        foreach ($trackingMarkers as $trackingMarker) {
+            self::assertStringNotContainsString($trackingMarker, $html);
+        }
+        self::assertStringNotContainsString("'G-ABC123XYZ'", $html);
+        self::assertStringNotContainsString("'GTM-ABC123'", $html);
+        self::assertStringNotContainsString('hjid:1234567', $html);
+        self::assertStringContainsString('<meta name="google-site-verification" content="abcdefghij-klmnopqrst">', $html);
+        self::assertSame('https://patronite.pl/poziomjeden', $props['footer']['patroniteUrl']);
+    }
+
+    public function testClearingSettingsRemovesScriptsAndPatroniteLink(): void
+    {
+        $this->logIn('admin');
+        $this->saveSettings([
+            'ga4Id' => 'G-ABC123XYZ',
+            'patroniteUrl' => 'https://patronite.pl/poziomjeden',
+        ]);
+        $this->saveSettings([]);
+
+        $this->client->request('GET', '/gry');
+        $html = (string) $this->client->getResponse()->getContent();
+        $props = $this->reactProps($this->client->getCrawler());
+        self::assertStringNotContainsString('googletagmanager.com/gtag/js', $html);
+        self::assertStringNotContainsString('patronite.pl/poziomjeden', $html);
+        self::assertSame([
+            'ga4Id' => '',
+            'gtmId' => '',
+            'metaPixelId' => '',
+            'hotjarId' => '',
+            'clarityId' => '',
+        ], $props['analytics']);
+
+        $values = static::getContainer()->get(SettingRepositoryInterface::class)->all();
+        self::assertArrayNotHasKey('analytics.ga4_id', $values);
+        self::assertArrayNotHasKey('support.patronite_url', $values);
+    }
+
+    public function testProviderFiltersUnsafeStoredIdentifiers(): void
+    {
+        $this->logIn('admin');
+        $settings = static::getContainer()->get(SettingRepositoryInterface::class);
+        $settings->save(new Setting(Setting::GA4_ID, 'G-<script>'));
+        $settings->save(new Setting(Setting::GTM_ID, 'GTM-<script>'));
+        $settings->save(new Setting(Setting::META_PIXEL_ID, 'abc123'));
+        $settings->save(new Setting(Setting::HOTJAR_ID, '12x3'));
+        $settings->save(new Setting(Setting::CLARITY_ID, 'bad id'));
+        $settings->save(new Setting(Setting::GOOGLE_SITE_VERIFICATION, 'bad value!'));
+
+        $this->client->request('GET', '/gry');
+        self::assertResponseIsSuccessful();
+        $props = $this->reactProps($this->client->getCrawler());
+        $html = (string) $this->client->getResponse()->getContent();
+        self::assertSame([
+            'ga4Id' => '',
+            'gtmId' => '',
+            'metaPixelId' => '',
+            'hotjarId' => '',
+            'clarityId' => '',
+        ], $props['analytics']);
+        self::assertStringNotContainsString('G-&lt;script&gt;', $html);
+        self::assertStringNotContainsString('google-site-verification', $html);
+    }
+
+    public function testInvalidSettingsAreRejected(): void
+    {
+        $this->logIn('admin');
+        $this->saveSettings([
+            'ga4Id' => 'G-INVALID-TOKEN',
+            'metaPixelId' => 'abc',
+            'patroniteUrl' => 'javascript:alert(1)',
+        ]);
+
+        self::assertResponseRedirects('/admin');
+        $this->client->followRedirect();
+        $props = $this->reactProps($this->client->getCrawler());
+        self::assertContains('Podaj poprawny identyfikator Google Analytics (np. G-ABC123XYZ).', $props['flashes']['error']);
+        self::assertContains('Podaj poprawny identyfikator Meta Pixel (same cyfry).', $props['flashes']['error']);
+        self::assertContains('Podaj pełny adres URL zaczynający się od https://.', $props['flashes']['error']);
+        self::assertSame('', $props['settings']['ga4Id']);
+        self::assertSame('https://patronite.pl/', $props['settings']['patroniteUrl']);
+
+        $this->client->request('GET', '/gry');
+        $html = (string) $this->client->getResponse()->getContent();
+        $props = $this->reactProps($this->client->getCrawler());
+        self::assertSame([
+            'ga4Id' => '',
+            'gtmId' => '',
+            'metaPixelId' => '',
+            'hotjarId' => '',
+            'clarityId' => '',
+        ], $props['analytics']);
+        self::assertStringNotContainsString('G-INVALID-TOKEN', $html);
+        self::assertStringNotContainsString('javascript:', $html);
+    }
+
+    public function testOnlyAdminCanChangeSettings(): void
+    {
+        $this->client->request('POST', '/admin/ustawienia', ['ga4Id' => 'G-ABC123XYZ', '_csrf_token' => 'csrf-token']);
+        self::assertResponseRedirects('/login');
+
+        $this->logIn('dev');
+        $this->client->request('POST', '/admin/ustawienia', ['ga4Id' => 'G-ABC123XYZ', '_csrf_token' => 'csrf-token']);
+        self::assertResponseStatusCodeSame(403);
+
+        $this->client->request('POST', '/admin/ustawienia', ['ga4Id' => 'G-ABC123XYZ', '_csrf_token' => 'wrong']);
+        self::assertResponseStatusCodeSame(403);
+        self::assertArrayNotHasKey('analytics.ga4_id', static::getContainer()->get(SettingRepositoryInterface::class)->all());
+    }
+
+    public function testInvalidCsrfTokenForAdmin(): void
+    {
+        $this->logIn('admin');
+        $this->client->request('POST', '/admin/ustawienia', ['ga4Id' => 'G-ABC123XYZ', '_csrf_token' => 'wrong']);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertArrayNotHasKey('analytics.ga4_id', static::getContainer()->get(SettingRepositoryInterface::class)->all());
+    }
+
+    /**
+     * @param array<string, string> $values
+     */
+    private function saveSettings(array $values): void
+    {
+        $fields = $values + [
+            'ga4Id' => '',
+            'gtmId' => '',
+            'metaPixelId' => '',
+            'hotjarId' => '',
+            'clarityId' => '',
+            'googleSiteVerification' => '',
+            'patroniteUrl' => '',
+        ];
+
+        $this->client->request('POST', '/admin/ustawienia', $fields + ['_csrf_token' => 'csrf-token']);
+    }
+
+    private function logIn(string $name): void
+    {
+        $user = static::getContainer()->get(UserRepositoryInterface::class)->findOneByEmail($name.'@poziomjeden.pl');
+        self::assertNotNull($user);
+        $this->client->loginUser($user);
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'tests/Domain/ModelTest.php')"
 cat > 'tests/Domain/ModelTest.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -29379,12 +37657,34 @@ final class ModelTest extends KernelTestCase
         self::assertSame(['action' => 5, 'metroidvania' => 2, 'platformer' => 1, 'roguelike' => 3, 'rpg' => 2, 'simulation' => 3, 'strategy' => 1], $counts);
     }
 
-    public function testUserHasFourFieldsAndTheDefaultRole(): void
+    public function testUserHasRequiredFieldsAndTheDefaultRole(): void
     {
         $properties = array_map(static fn (\ReflectionProperty $p): string => $p->getName(), (new \ReflectionClass(User::class))->getProperties());
 
-        self::assertEqualsCanonicalizing(['id', 'email', 'password', 'roles'], $properties);
+        self::assertEqualsCanonicalizing(['id', 'email', 'password', 'roles', 'activationToken', 'activationExpiresAt', 'activatedAt'], $properties);
         self::assertSame(['ROLE_ADMIN', 'ROLE_USER'], (new User())->setRoles(['ROLE_ADMIN'])->getRoles());
+    }
+
+    public function testUserActivationState(): void
+    {
+        $user = new User();
+
+        self::assertFalse($user->isActivated());
+        self::assertNull($user->getActivationToken());
+
+        $now = new \DateTimeImmutable('2027-01-01 12:00:00');
+        $token = $user->beginActivation($now);
+        self::assertSame(64, \strlen($token));
+        self::assertSame($token, $user->getActivationToken());
+        self::assertSame($token, $user->beginActivation($now->modify('+1 hour')));
+        self::assertFalse($user->isActivationExpired($now->modify('+24 hours')));
+        self::assertTrue($user->isActivationExpired($now->modify('+25 hours')));
+        self::assertNotSame($token, $user->beginActivation($now->modify('+25 hours')));
+        self::assertFalse($user->isActivated());
+
+        $user->activate(new \DateTimeImmutable('2027-01-01'));
+        self::assertTrue($user->isActivated());
+        self::assertNull($user->getActivationToken());
     }
 
     public function testSettersRemoveDuplicates(): void
@@ -29426,6 +37726,84 @@ final class ModelTest extends KernelTestCase
         }
 
         return false;
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Infrastructure/FileBlogRepositoryTest.php')"
+cat > 'tests/Infrastructure/FileBlogRepositoryTest.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Infrastructure;
+
+use App\Blog\Domain\Model\BlogArticle;
+use App\Blog\Infrastructure\Content\FileBlogRepository;
+use PHPUnit\Framework\TestCase;
+
+final class FileBlogRepositoryTest extends TestCase
+{
+    private string $directory;
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        $this->directory = sys_get_temp_dir().'/poziomjeden-blog-'.bin2hex(random_bytes(6));
+    }
+
+    #[\Override]
+    protected function tearDown(): void
+    {
+        if (is_dir($this->directory)) {
+            foreach (glob($this->directory.'/*') ?: [] as $file) {
+                unlink($file);
+            }
+            rmdir($this->directory);
+        }
+    }
+
+    public function testMissingDirectoryIsEmpty(): void
+    {
+        self::assertSame([], (new FileBlogRepository($this->directory))->findAll());
+        self::assertNull((new FileBlogRepository($this->directory))->findBySlug('wpis'));
+    }
+
+    public function testReadsAndSortsMarkdownFiles(): void
+    {
+        mkdir($this->directory);
+        file_put_contents($this->directory.'/starszy.md', "---\ntitle: Starszy wpis\ndate: 2026-12-01\nexcerpt: Opis starszego\n---\n\nPierwszy akapit.\n\nDrugi akapit.\n");
+        file_put_contents($this->directory.'/nowszy.md', "---\ntitle: Nowszy wpis\ndate: 2027-01-02\n---\nTreść nowszego.\n");
+        file_put_contents($this->directory.'/bez-daty.md', "---\ntitle: Bez daty\n---\nBez daty.");
+        file_put_contents($this->directory.'/to-nie-artykul.txt', 'ignored');
+        file_put_contents($this->directory.'/Wielkie-Litery.md', "---\ntitle: Zły slug\n---\nTreść");
+        mkdir($this->directory.'/katalog.md');
+
+        $repository = new FileBlogRepository($this->directory);
+        $articles = $repository->findAll();
+
+        self::assertSame(['Nowszy wpis', 'Starszy wpis', 'Bez daty'], array_map(static fn (BlogArticle $article): string => $article->title, $articles));
+        self::assertSame('nowszy', $articles[0]->slug);
+        self::assertSame('2026-12-01', $articles[1]->publishedAt->format('Y-m-d'));
+        self::assertCount(2, $articles[1]->paragraphs());
+        self::assertSame('Opis starszego', $articles[1]->excerpt);
+        self::assertSame('1970-01-01', $articles[2]->publishedAt->format('Y-m-d'));
+
+        $found = $repository->findBySlug('starszy');
+        self::assertNotNull($found);
+        self::assertSame('Starszy wpis', $found->title);
+        self::assertNull($repository->findBySlug('../starszy'));
+        self::assertNull($repository->findBySlug('brak'));
+    }
+
+    public function testSkipsBrokenArticles(): void
+    {
+        mkdir($this->directory);
+        file_put_contents($this->directory.'/brak-tytulu.md', "---\ndate: 2027-01-01\n---\nTreść");
+        file_put_contents($this->directory.'/zla-data.md', "---\ntitle: Zła data\ndate: nie-data\n---\nTreść");
+        file_put_contents($this->directory.'/brak-daty.md', "---\ntitle: Brak daty\ndate: [1]\n---\nTreść");
+        file_put_contents($this->directory.'/zly-yaml.md', "---\ntitle: [\n---\nTreść");
+
+        self::assertSame([], (new FileBlogRepository($this->directory))->findAll());
     }
 }
 __KONIEC_PLIKU__
@@ -29482,6 +37860,63 @@ final class LocalCoverStorageTest extends TestCase
     }
 }
 __KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Infrastructure/S3MediaStorageTest.php')"
+cat > 'tests/Infrastructure/S3MediaStorageTest.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Infrastructure;
+
+use App\Catalog\Game\Infrastructure\Storage\S3MediaStorage;
+use AsyncAws\Core\Credentials\NullProvider;
+use AsyncAws\S3\S3Client;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\Mime\MimeTypes;
+
+final class S3MediaStorageTest extends TestCase
+{
+    /** @var list<string> */
+    private array $requests = [];
+
+    public function testStoreCreatesTheMissingBucketAndDeleteRemovesTheObject(): void
+    {
+        $storage = $this->storage([404, 200, 200, 204]);
+        $file = (string) tempnam(sys_get_temp_dir(), 's3');
+        file_put_contents($file, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+
+        $path = $storage->store(new \SplFileInfo($file), 'game');
+        $storage->delete($path);
+
+        self::assertMatchesRegularExpression('#^game/[a-f0-9]{16}\.png$#', $path);
+        self::assertSame(['HEAD /media', 'PUT /media', 'PUT /media/'.$path, 'DELETE /media/'.$path], $this->requests);
+    }
+
+    public function testOtherContentIsNotStored(): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 's3');
+        file_put_contents($file, 'text');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->storage([])->store(new \SplFileInfo($file), 'game');
+    }
+
+    /** @param list<int> $statuses */
+    private function storage(array $statuses): S3MediaStorage
+    {
+        $client = new MockHttpClient(function (string $method, string $url) use (&$statuses): MockResponse {
+            $this->requests[] = $method.' '.(string) parse_url($url, \PHP_URL_PATH);
+
+            return new MockResponse('', ['http_code' => array_shift($statuses) ?? 500]);
+        });
+        $s3 = new S3Client(['endpoint' => 'http://s3.test', 'pathStyleEndpoint' => 'true', 'region' => 'us-east-1'], new NullProvider(), $client);
+
+        return new S3MediaStorage($s3, MimeTypes::getDefault(), 'media');
+    }
+}
+__KONIEC_PLIKU__
 mkdir -p "$(dirname 'tests/Support/DatabaseTransaction.php')"
 cat > 'tests/Support/DatabaseTransaction.php' <<'__KONIEC_PLIKU__'
 <?php
@@ -29512,6 +37947,41 @@ trait DatabaseTransaction
         }
 
         parent::tearDown();
+    }
+}
+__KONIEC_PLIKU__
+mkdir -p "$(dirname 'tests/Support/InMemoryMediaStorage.php')"
+cat > 'tests/Support/InMemoryMediaStorage.php' <<'__KONIEC_PLIKU__'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Support;
+
+use App\Catalog\Game\Application\Port\MediaStorageInterface;
+
+/**
+ * Keeps tests away from the object storage.
+ */
+final class InMemoryMediaStorage implements MediaStorageInterface
+{
+    /** @var array<string, true> */
+    public array $files = [];
+
+    #[\Override]
+    public function store(\SplFileInfo $file, string $directory): string
+    {
+        $extension = str_starts_with((string) mime_content_type($file->getPathname()), 'video/') ? 'mp4' : 'png';
+        $path = \sprintf('%s/%d.%s', $directory, \count($this->files), $extension);
+        $this->files[$path] = true;
+
+        return $path;
+    }
+
+    #[\Override]
+    public function delete(string $path): void
+    {
+        unset($this->files[$path]);
     }
 }
 __KONIEC_PLIKU__

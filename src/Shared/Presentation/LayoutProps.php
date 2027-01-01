@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Shared\Presentation;
 
+use App\Shared\Application\Port\FooterDocumentsProviderInterface;
+use App\Shared\Application\Port\SiteSettingsInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
@@ -17,6 +19,8 @@ final class LayoutProps
         private readonly UrlGeneratorInterface $urls,
         private readonly Security $security,
         private readonly CsrfTokenManagerInterface $tokens,
+        private readonly FooterDocumentsProviderInterface $footerDocuments,
+        private readonly SiteSettingsInterface $siteSettings,
     ) {
     }
 
@@ -34,12 +38,19 @@ final class LayoutProps
             'catalogUrl' => $this->urls->generate('game_index'),
             'newestUrl' => $this->urls->generate('game_index', ['sort' => 'newest']),
             'loginUrl' => $user ? null : $this->urls->generate('app_login'),
+            'registerUrl' => $user ? null : $this->urls->generate('app_register'),
             'panelUrl' => $user ? $this->urls->generate('panel_index') : null,
             'adminUrl' => $isAdmin ? $this->urls->generate('admin_index') : null,
             'logoutUrl' => $user ? $this->urls->generate('app_logout') : null,
             'logoutToken' => $user ? $this->tokens->getToken('logout')->getValue() : null,
             'username' => $user?->getUserIdentifier(),
             'isAdmin' => $isAdmin,
+            'blogUrl' => $this->urls->generate('blog_index'),
+            'analytics' => $this->siteSettings->analytics(),
+            'footer' => [
+                'documents' => $this->footerDocuments->documents(),
+                'patroniteUrl' => $this->siteSettings->patroniteUrl(),
+            ],
             'newsletter' => [
                 'subscribeUrl' => $this->urls->generate('newsletter_subscribe'),
                 'unsubscribeUrl' => $this->urls->generate('newsletter_unsubscribe_request'),

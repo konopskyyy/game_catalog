@@ -6,6 +6,8 @@ namespace App\Catalog\Game\Domain\Entity;
 
 use App\Auth\Domain\Entity\User;
 use App\Catalog\Dictionary\Domain\Validation\DictionaryTypes;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
@@ -87,8 +89,16 @@ class Game
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $createdAt;
 
+    /**
+     * @var Collection<int, GameMedia>
+     */
+    #[ORM\OneToMany(targetEntity: GameMedia::class, mappedBy: 'game', cascade: ['persist'], orphanRemoval: true)]
+    #[ORM\OrderBy(['id' => 'ASC'])]
+    private Collection $media;
+
     public function __construct()
     {
+        $this->media = new ArrayCollection();
         $this->id = Uuid::v7();
         $this->releaseDate = new \DateTimeImmutable('today');
         $this->createdAt = new \DateTimeImmutable();
@@ -265,6 +275,24 @@ class Game
         $this->owner = $owner;
 
         return $this;
+    }
+
+    /**
+     * @return list<GameMedia>
+     */
+    public function getMedia(): array
+    {
+        return array_values($this->media->toArray());
+    }
+
+    public function addMedia(string $path, string $type): void
+    {
+        $this->media->add(new GameMedia($this, $path, $type));
+    }
+
+    public function removeMedia(GameMedia $media): void
+    {
+        $this->media->removeElement($media);
     }
 
     public function getCreatedAt(): \DateTimeImmutable

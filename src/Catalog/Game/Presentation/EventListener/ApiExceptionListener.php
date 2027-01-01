@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Catalog\Game\Presentation\EventListener;
 
 use App\Catalog\Game\Domain\Exception\AccessDenied;
+use App\Catalog\Game\Domain\Exception\CommentNotFound;
 use App\Catalog\Game\Domain\Exception\GameNotFound;
+use App\Catalog\Game\Domain\Exception\ReportNotFound;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -27,7 +29,10 @@ final class ApiExceptionListener
 
     public function __invoke(ExceptionEvent $event): void
     {
-        if (!str_starts_with($event->getRequest()->getPathInfo(), '/panel/api')) {
+        $request = $event->getRequest();
+        $path = $request->getPathInfo();
+        $isCommunityEndpoint = preg_match('#^/gry/[a-z0-9-]+/(?:ocena|komentarze|zgloszenia)(?:/|$)#', $path) && $request->isMethod('POST');
+        if (!str_starts_with($path, '/panel/api') && !$isCommunityEndpoint) {
             return;
         }
 
@@ -44,7 +49,7 @@ final class ApiExceptionListener
         }
 
         [$status, $message] = match (true) {
-            $e instanceof GameNotFound => [404, $e->getMessage()],
+            $e instanceof GameNotFound, $e instanceof CommentNotFound, $e instanceof ReportNotFound => [404, $e->getMessage()],
             $e instanceof AccessDenied => [403, $e->getMessage()],
             // anonymous users are left to the entry point
             $e instanceof AccessDeniedException && null !== $this->security->getUser() => [403, 'Brak uprawnień.'],

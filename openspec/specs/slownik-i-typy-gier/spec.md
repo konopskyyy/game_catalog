@@ -70,14 +70,23 @@ Administrator (`ROLE_ADMIN`) SHALL widzieć w `/admin` komponent React `Dictiona
 
 ### Requirement: Polskie etykiety typów i mapowanie wartości na nazwy
 
-Interfejs użytkownika (karty, filtry, szczegóły, okruszki) SHALL prezentować dla wartości `types` etykiety z mapy: `action` jako „Akcja”, `strategy` jako „Strategia”, `rpg` jako „RPG”, `roguelike` jako „Roguelike”, `platformer` jako „Platformówka”, `metroidvania` jako „Metroidvania”, `simulation` jako „Symulacja”. Dla innych wartości słownika dodanych przez administratora etykietą SHALL być wartość z wielką pierwszą literą (`ucfirst`).
+Interfejs użytkownika (karty, filtry, szczegóły, okruszki, panel) SHALL prezentować dla wartości `types` nazwę `label` wpisu słownika. Wartość bez nazwy SHALL wyświetlać się z wielką pierwszą literą. Fixtures i migracja SHALL nadawać siedmiu typom startowym polskie nazwy.
 
 #### Scenario: Etykiety znanych typów po polsku
 
-- **WHEN** funkcja etykiet otrzyma `platformer` lub `strategy` albo klient otworzy `/gry?type=platformer`
+- **WHEN** klient otworzy `/gry?type=platformer`
 - **THEN** funkcja zwraca kolejno „Platformówka” i „Strategia”, a karta Celeste na stronie filtra pokazuje `.type-pill` z tekstem „Platformówka”.
 
 #### Scenario: Etykieta dla wartości dodanej przez administratora
 
-- **WHEN** słownik zawiera wartość `survival` nieobecną w domyślnej mapie etykiet
+- **WHEN** słownik zawiera wartość `survival` bez nazwy
 - **THEN** etykieta wyświetlana w interfejsie dla tej wartości ma treść „Survival”.
+
+### Requirement: Nazwa typu w słowniku
+
+Wpis słownika SHALL mieć opcjonalną nazwę `label`, którą administrator wpisuje w `/admin`. Karty, filtry, szczegóły gry, panel i lista słownika MUST pokazywać tę nazwę. Typ bez nazwy SHALL wyświetlać się jako wartość z wielką pierwszą literą.
+
+#### Scenario: Typ z nazwą
+
+- **WHEN** administrator doda typ `survival` z nazwą „Przetrwanie”
+- **THEN** katalog pokazuje „Przetrwanie”.

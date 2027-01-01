@@ -4,22 +4,35 @@ declare(strict_types=1);
 
 namespace App\Catalog\Game\Presentation\Controller;
 
+use App\Auth\Domain\Entity\User;
+use App\Catalog\Dictionary\Application\Common\TypeLabelResolver;
 use App\Catalog\Game\Application\Common\GameDto;
+use App\Catalog\Game\Application\GetGameRating\GameRatingDto;
+use App\Catalog\Game\Application\ListGameComments\GameCommentDto;
 use App\Catalog\Game\Application\SearchCatalog\SearchCatalogQuery;
 use App\Catalog\Game\Domain\Entity\Game;
+use App\Catalog\Game\Domain\Entity\GameReport;
 use App\Shared\Presentation\LayoutProps;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Asset\Packages;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 /**
  * Builds the props of the catalog, detail and 404 React pages.
  */
 final class UiProps
 {
+    /** nginx serves this path from the object storage. */
+    public const MEDIA_URL = '/media/';
+
     public function __construct(
         private readonly UrlGeneratorInterface $urls,
         private readonly Packages $assets,
         private readonly LayoutProps $layoutProps,
+        private readonly Security $security,
+        private readonly CsrfTokenManagerInterface $tokens,
+        private readonly TypeLabelResolver $labels,
     ) {
     }
 
@@ -74,12 +87,18 @@ final class UiProps
 
     /**
      * @param array{game: Game, related: list<Game>} $details
+     * @param list<GameCommentDto>                   $comments
      *
      * @return array<string, mixed>
      */
-    public function details(array $details): array
+    public function details(array $details, GameRatingDto $rating, array $comments): array
     {
-        $game = GameDto::fromGame($details['game']);
+        $game = GameDto::fromGame($details['game'], $this->labels);
+        $layout = $this->layoutProps->build($game->title.' — Poziom Jeden');
+        $user = $this->security->getUser();
+        $userEntity = $user instanceof User ? $user : null;
+        $userId = $userEntity?->getId()->toRfc4122();
+        $isAdmin = $this->security->isGranted('ROLE_ADMIN');
         $typeLinks = [];
         foreach ($game->types as $index => $value) {
             $typeLinks[] = [
@@ -105,7 +124,7 @@ final class UiProps
             ? 'Więcej z typu '.$typeLinks[0]['label']
             : null;
 
-        return $this->layoutProps->build($game->title.' — Poziom Jeden') + [
+        return $layout + [
             'game' => [
                 'title' => $game->title,
                 'slug' => $game->slug,
@@ -120,9 +139,44 @@ final class UiProps
                 'descriptionParagraphs' => $paragraphs,
                 'storeUrl' => $game->storeUrl,
             ],
+            'media' => array_map(static fn (array $media): array => ['type' => $media['type'], 'url' => self::MEDIA_URL.$media['path']], $game->media),
             'breadcrumbs' => $breadcrumbs,
             'relatedHeading' => $relatedHeading,
             'related' => array_map($this->related(...), $related),
+            'rating' => [
+                'average' => $rating->average,
+                'count' => $rating->count,
+                'userRating' => $rating->userRating,
+                'canRate' => null !== $userId,
+                'loginUrl' => $layout['loginUrl'],
+                'rateUrl' => $this->urls->generate('game_rate', ['slug' => $game->slug]),
+                'csrfToken' => null !== $userId ? $this->tokens->getToken('game_rating')->getValue() : null,
+            ],
+            'comments' => [
+                'items' => array_map(fn (GameCommentDto $comment): array => [
+                    'id' => $comment->id,
+                    'authorEmail' => $comment->authorEmail,
+                    'content' => $comment->content,
+                    'createdAt' => $comment->createdAt,
+                    'createdAtDisplay' => $comment->createdAtDisplay,
+                    'canDelete' => $isAdmin || (null !== $userId && $comment->authorId === $userId),
+                    'deleteUrl' => $this->urls->generate('game_comment_delete', ['slug' => $game->slug, 'id' => $comment->id]),
+                ], $comments),
+                'canComment' => null !== $userId,
+                'loginUrl' => $layout['loginUrl'],
+                'addUrl' => $this->urls->generate('game_comment_create', ['slug' => $game->slug]),
+                'csrfToken' => null !== $userId ? $this->tokens->getToken('game_comment')->getValue() : null,
+            ],
+            'report' => [
+                'url' => $this->urls->generate('game_report', ['slug' => $game->slug]),
+                'csrfToken' => $this->tokens->getToken('game_report')->getValue(),
+                'reasons' => array_map(
+                    static fn (string $value): array => ['value' => $value, 'label' => GameReport::REASONS[$value]],
+                    GameReport::REASON_KEYS,
+                ),
+                'contactEmail' => $userEntity?->getEmail() ?? '',
+                'isLoggedIn' => null !== $userEntity,
+            ],
         ];
     }
 
@@ -141,7 +195,7 @@ final class UiProps
      */
     private function card(Game $entity): array
     {
-        $game = GameDto::fromGame($entity);
+        $game = GameDto::fromGame($entity, $this->labels);
 
         return [
             'title' => $game->title,
@@ -162,7 +216,7 @@ final class UiProps
      */
     private function related(Game $entity): array
     {
-        $game = GameDto::fromGame($entity);
+        $game = GameDto::fromGame($entity, $this->labels);
 
         return [
             'title' => $game->title,

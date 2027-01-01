@@ -17,6 +17,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[UniqueEntity(fields: ['email'])]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    private const ACTIVATION_TTL = '+24 hours';
+
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME)]
     private Uuid $id;
@@ -35,6 +37,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
      */
     #[ORM\Column(type: 'json')]
     private array $roles = [];
+
+    #[ORM\Column(length: 64, unique: true, nullable: true)]
+    private ?string $activationToken = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $activationExpiresAt = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $activatedAt = null;
 
     public function __construct()
     {
@@ -75,6 +86,42 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->password = $password;
 
         return $this;
+    }
+
+    public function isActivated(): bool
+    {
+        return null !== $this->activatedAt;
+    }
+
+    /**
+     * A token that is still valid is kept, so that the link of an earlier message keeps working.
+     */
+    public function beginActivation(\DateTimeImmutable $now): string
+    {
+        if (null === $this->activationToken || $this->isActivationExpired($now)) {
+            $this->activationToken = bin2hex(random_bytes(32));
+        }
+        $this->activationExpiresAt = $now->modify(self::ACTIVATION_TTL);
+        $this->activatedAt = null;
+
+        return $this->activationToken;
+    }
+
+    public function getActivationToken(): ?string
+    {
+        return $this->activationToken;
+    }
+
+    public function isActivationExpired(\DateTimeImmutable $now): bool
+    {
+        return null === $this->activationExpiresAt || $now >= $this->activationExpiresAt;
+    }
+
+    public function activate(\DateTimeImmutable $at): void
+    {
+        $this->activatedAt = $at;
+        $this->activationToken = null;
+        $this->activationExpiresAt = null;
     }
 
     #[\Override]

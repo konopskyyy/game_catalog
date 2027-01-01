@@ -12,4 +12,8 @@ interface UserRepositoryInterface
     public function findOneByEmail(string $email): ?User;
 
     public function findById(Uuid $id): ?User;
+
+    public function findByActivationToken(string $token): ?User;
+
+    public function save(User $user): void;
 }

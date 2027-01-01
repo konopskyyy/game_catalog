@@ -31,4 +31,17 @@ class UserRepository extends ServiceEntityRepository implements UserRepositoryIn
     {
         return $this->find($id);
     }
+
+    #[\Override]
+    public function findByActivationToken(string $token): ?User
+    {
+        return $this->findOneBy(['activationToken' => $token]);
+    }
+
+    #[\Override]
+    public function save(User $user): void
+    {
+        $this->getEntityManager()->persist($user);
+        $this->getEntityManager()->flush();
+    }
 }

@@ -39,6 +39,10 @@ export default function Login(props) {
                 ),
                 h('button', { type: 'submit', className: 'btn-arcade btn-green' }, 'Zaloguj'),
             ),
+            props.registerUrl && h('p', { className: 'form-note' },
+                'Nie masz konta? ',
+                h('a', { href: props.registerUrl }, 'Zarejestruj się'),
+            ),
         ),
     );
 }

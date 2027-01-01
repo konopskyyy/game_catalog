@@ -198,6 +198,7 @@ class AppFixtures extends Fixture implements DependentFixtureInterface
                 ->setFeatured($data['featured']);
 
             $manager->persist($game);
+            $this->addReference('game-'.$data['slug'], $game);
         }
 
         $manager->flush();
