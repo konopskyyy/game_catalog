@@ -38,6 +38,33 @@ jobs:
       - run: bin/console lint:twig templates
       - run: bin/console lint:yaml config
 
+  database:
+    name: Migrations and fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, mbstring, pdo_pgsql
+          coverage: none
+      # Keeps the downloaded packages between runs, so composer install is faster.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+      - run: composer install --no-interaction --no-progress
+      # The runner has no volumes, so the database is empty.
+      - name: Start PostgreSQL and S3
+        run: docker compose up -d --wait database s3
+      # The dev environment uploads the media to S3. The test environment keeps them in memory.
+      - name: Run migrations
+        run: bin/console doctrine:migrations:migrate --no-interaction
+      - name: Load fixtures
+        run: bin/console doctrine:fixtures:load --no-interaction --purge-with-truncate
+      - name: Validate the schema
+        run: bin/console doctrine:schema:validate
+
   tests:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest

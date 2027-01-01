@@ -1454,6 +1454,7 @@ S3_BUCKET=game-media
 HTTP_PORT=8080
 DB_PORT=5433
 MAILPIT_PORT=8026
+S3_PORT=8333
 USER_ID=1000
 GROUP_ID=1000
 __KONIEC_PLIKU__
@@ -1511,6 +1512,33 @@ jobs:
       - run: bin/console lint:container
       - run: bin/console lint:twig templates
       - run: bin/console lint:yaml config
+
+  database:
+    name: Migrations and fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, mbstring, pdo_pgsql
+          coverage: none
+      # Keeps the downloaded packages between runs, so composer install is faster.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+      - run: composer install --no-interaction --no-progress
+      # The runner has no volumes, so the database is empty.
+      - name: Start PostgreSQL and S3
+        run: docker compose up -d --wait database s3
+      # The dev environment uploads the media to S3. The test environment keeps them in memory.
+      - name: Run migrations
+        run: bin/console doctrine:migrations:migrate --no-interaction
+      - name: Load fixtures
+        run: bin/console doctrine:fixtures:load --no-interaction --purge-with-truncate
+      - name: Validate the schema
+        run: bin/console doctrine:schema:validate
 
   tests:
     name: ${{ matrix.name }}
@@ -1968,6 +1996,7 @@ Dodatkowe targety pomocnicze z argumentem `c="..."`:
 
 ```bash
 make console c="debug:router"
+make composer c="recreate-db"   # kasuje bazę dev i stawia ją od nowa z fixtures (UWAGA: usuwa wszystkie dane)
 make composer c="require symfony/ux-autocomplete"
 ```
 
@@ -1975,7 +2004,7 @@ Jeśli projekt trafi do repozytorium git i zostanie sklonowany bez `vendor/`, pr
 
 ## Kontrola jakości i CI
 
-Workflow `.github/workflows/ci.yml` uruchamia się dla pull requestów i pushy do `main`. Ma trzy joby: styl i analizę statyczną, testy PHPUnit oraz testy mutacyjne.
+Workflow `.github/workflows/ci.yml` uruchamia się dla pull requestów i pushy do `main`. Ma cztery joby: styl i analizę statyczną, migracje z fixtures na pustej bazie, testy PHPUnit oraz testy mutacyjne.
 
 - `psalm-baseline.xml` zawiera błędy Psalma, które istniały przy jego dodaniu. CI blokuje tylko nowe błędy.
 - `infection.json5` ustawia minimalny MSI na 70%. Podnieś próg, gdy testy się poprawią.
@@ -7900,6 +7929,15 @@ services:
     volumes:
       - s3_data:/data
       - ./docker/s3/s3.json:/etc/seaweedfs/s3.json:ro
+    # For PHP on the host: .env points S3_ENDPOINT to this port.
+    ports:
+      - "127.0.0.1:${S3_PORT:-8333}:8333"
+    # Without it, `up --wait` returns before S3 accepts connections and the fixtures fail.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   database:
     image: postgres:16-alpine
@@ -8032,7 +8070,16 @@ cat > 'composer.json' <<'__KONIEC_PLIKU__'
         ],
         "post-update-cmd": [
             "@auto-scripts"
+        ],
+        "recreate-db": [
+            "@php bin/console doctrine:database:drop --force --if-exists",
+            "@php bin/console doctrine:database:create",
+            "@php bin/console doctrine:migrations:migrate --no-interaction",
+            "@php bin/console doctrine:fixtures:load --no-interaction --purge-with-truncate"
         ]
+    },
+    "scripts-descriptions": {
+        "recreate-db": "Usuwa bazę i stawia ją od nowa z migracjami i fixtures"
     },
     "conflict": {
         "symfony/symfony": "*"
@@ -26030,7 +26077,7 @@ Projekt SHALL zawierać `Makefile` z rzeczywistymi tabulatorami w przepisach i d
 
 ### Requirement: Kontrola jakości kodu i GitHub Actions
 
-Projekt SHALL sprawdzać kod narzędziami PHP CS Fixer (`@Symfony`), PHP_CodeSniffer (PSR-12), Psalm (poziom 3 z baseline) i Infection (MSI co najmniej 70%). Workflow `.github/workflows/ci.yml` uruchamia te kontrole, linty i testy PHPUnit dla pull requestów i pushy do `main`.
+Projekt SHALL sprawdzać kod narzędziami PHP CS Fixer (`@Symfony`), PHP_CodeSniffer (PSR-12), Psalm (poziom 3 z baseline) i Infection (MSI co najmniej 70%). Workflow `.github/workflows/ci.yml` uruchamia te kontrole, linty, testy PHPUnit oraz migracje z fixtures na pustej bazie dla pull requestów i pushy do `main`.
 
 #### Scenario: Komplet kontroli lokalnie
 
@@ -26063,7 +26110,7 @@ Projekt SHALL zawierać katalog `openspec/` z plikiem `config.yaml` (`schema: sp
 
 ### Requirement: Stack Docker Compose z usługami php, nginx, database, mailpit i s3
 
-Plik `compose.yaml` (projekt `game_catalog`) SHALL definiować pięć usług: `s3` (`chrislusf/seaweedfs`, magazyn screenów i wideo), `php` (obraz z `php:8.4-fpm` i Composerem 2, katalog `.:/app`), `nginx` (`nginx:1.27-alpine`, FastCGI do `php:9000`, `root /app/public`), `mailpit` (lokalna skrzynka, podgląd na `127.0.0.1:${MAILPIT_PORT:-8026}`) i `database` (`postgres:16-alpine` z healthcheckiem `pg_isready` i wolumenem `database_data`).
+Plik `compose.yaml` (projekt `game_catalog`) SHALL definiować pięć usług: `s3` (`chrislusf/seaweedfs` z healthcheckiem, magazyn screenów i wideo na `127.0.0.1:${S3_PORT:-8333}`), `php` (obraz z `php:8.4-fpm` i Composerem 2, katalog `.:/app`), `nginx` (`nginx:1.27-alpine`, FastCGI do `php:9000`, `root /app/public`), `mailpit` (lokalna skrzynka, podgląd na `127.0.0.1:${MAILPIT_PORT:-8026}`) i `database` (`postgres:16-alpine` z healthcheckiem `pg_isready` i wolumenem `database_data`).
 
 #### Scenario: Uruchomienie i stan zdrowia kontenerów
 
