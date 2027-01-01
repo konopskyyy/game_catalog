@@ -8,7 +8,7 @@ Zdolność określa działanie panelu twórcy i panelu administratora z formular
 
 ### Requirement: Panel twórcy i panel administratora montujące komponenty React
 
-System SHALL udostępniać stronę `/panel` (dla zalogowanego użytkownika z listą jego gier) oraz `/admin` (dla `ROLE_ADMIN` z listą wszystkich gier i słownikiem typów). Strony te oraz formularze `/panel/gry/nowa` i `/panel/gry/{id}/edycja` SHALL osadzać komponenty React `Panel`, `Admin`, `GamesManager`, `GameForm` i `DictionaryManager` przez `react_component()` w `templates/app.html.twig` z propsami danych początkowych, typów ze słownika i tokenu CSRF.
+System SHALL udostępniać stronę `/panel` (dla zalogowanego użytkownika z listą jego gier) oraz `/admin` (dla `ROLE_ADMIN` z listą wszystkich gier, słownikiem typów i formularzem ustawień analityki). Strony te oraz formularze `/panel/gry/nowa` i `/panel/gry/{id}/edycja` SHALL osadzać komponenty React `Panel`, `Admin`, `GamesManager`, `GameForm`, `DictionaryManager` i `SettingsForm` przez `react_component()` w `templates/app.html.twig` z propsami danych początkowych i tokenu CSRF.
 
 #### Scenario: Panel twórcy pokazuje wyłącznie jego gry w komponencie
 
@@ -18,7 +18,7 @@ System SHALL udostępniać stronę `/panel` (dla zalogowanego użytkownika z lis
 #### Scenario: Administrator widzi wszystkie gry w panelu admina
 
 - **WHEN** zalogowany administrator otwiera `/admin`
-- **THEN** strona zwraca `200` z `react-component-value="Admin"`, props `games` zawierają wszystkie 12 gier z fixtures, `isAdmin = true` oraz `entries` ze słownika typów.
+- **THEN** strona zwraca `200` z `react-component-value="Admin"`, props `games` zawierają wszystkie 12 gier z fixtures, `isAdmin = true`, `entries` ze słownika typów oraz `settings` i `settingsCsrfToken`.
 
 #### Scenario: Formularz nowej gry i edycji montuje GameForm
 
@@ -167,3 +167,12 @@ Komponent `DictionaryManager.js` SHALL renderować listę wpisów słownika `.di
 
 - **WHEN** żądanie dodania lub usunięcia wpisu słownika ma nieprawidłowy `_csrf_token`
 - **THEN** serwer odpowiada kodem `403` i nie zmienia zawartości tabeli `dictionary_entries`.
+
+### Requirement: Wyszukiwarka tagów i pomoc przy slugu
+
+Formularz gry SHALL podpowiadać tagi z katalogu pasujące do wpisanego tekstu i pozwalać dodać nowy tag. Slug nowej gry SHALL powstawać z tytułu, dopóki użytkownik go nie zmieni. Po wyjściu z pola slug MUST zawierać tylko małe litery, cyfry i myślniki, a adres sklepu bez protokołu SHALL dostać `https://`.
+
+#### Scenario: Adres wpisany w pole slug
+
+- **WHEN** użytkownik wpisze `www.wp.pl` w slug i wyjdzie z pola
+- **THEN** pole zawiera `www-wp-pl`.

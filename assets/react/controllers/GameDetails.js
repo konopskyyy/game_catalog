@@ -1,10 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Layout from './Layout.js';
+import GameRating from './GameRating.js';
+import GameComments from './GameComments.js';
+import GameReport from './GameReport.js';
 
 const h = React.createElement;
 
 export default function GameDetails(props) {
     const { game, breadcrumbs, relatedHeading, related } = props;
+    const [reportOpen, setReportOpen] = useState(false);
 
     return h(Layout, props,
         h('nav', { className: 'breadcrumbs', 'aria-label': 'Ścieżka nawigacji' },
@@ -42,9 +46,26 @@ export default function GameDetails(props) {
                         target: '_blank',
                         rel: 'noopener noreferrer nofollow',
                     }, 'Otwórz stronę gry ↗'),
+                    props.report && h('button', {
+                        type: 'button',
+                        className: 'btn-arcade btn-red btn-small',
+                        'aria-haspopup': 'dialog',
+                        onClick: () => setReportOpen(true),
+                    }, 'Zgłoś problem z grą'),
                 ),
             ),
         ),
+        props.media?.length > 0 && h('section', { className: 'arcade-panel game-media', 'aria-labelledby': 'game-media-title' },
+            h('h2', { id: 'game-media-title' }, 'Screeny i wideo'),
+            h('div', { className: 'media-grid' }, props.media.map((item, index) => item.type === 'video'
+                ? h('video', { key: item.url, src: item.url, controls: true, preload: 'metadata' })
+                : h('a', { key: item.url, href: item.url, target: '_blank', rel: 'noopener' },
+                    h('img', { src: item.url, alt: `${game.title}: screen ${index + 1}`, loading: 'lazy' }),
+                ))),
+        ),
+        props.rating && h(GameRating, { rating: props.rating }),
+        props.comments && h(GameComments, { comments: props.comments }),
+        props.report && h(GameReport, { report: props.report, open: reportOpen, onClose: () => setReportOpen(false) }),
         related.length > 0 && h('section', { className: 'related-section' },
             h('h2', { className: 'pixel-font' }, relatedHeading),
             h('div', { className: 'games-grid related-grid' },

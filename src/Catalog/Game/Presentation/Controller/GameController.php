@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Catalog\Game\Presentation\Controller;
 
+use App\Auth\Domain\Entity\User;
 use App\Catalog\Game\Application\GetGameDetails\GetGameDetailsQuery;
+use App\Catalog\Game\Application\GetGameRating\GetGameRatingQuery;
+use App\Catalog\Game\Application\ListGameComments\ListGameCommentsQuery;
 use App\Catalog\Game\Application\SearchCatalog\SearchCatalogQuery;
 use App\Shared\Application\Port\QueryBusInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -47,10 +50,16 @@ final class GameController extends AbstractController
     {
         $details = $this->queries->ask(new GetGameDetailsQuery($slug))
             ?? throw $this->createNotFoundException(sprintf('Nie znaleziono gry o adresie "%s".', $slug));
+        $user = $this->getUser();
+        $userId = $user instanceof User ? $user->getId() : null;
 
         return $this->render('app.html.twig', [
             'component' => 'GameDetails',
-            'props' => $this->ui->details($details),
+            'props' => $this->ui->details(
+                $details,
+                $this->queries->ask(new GetGameRatingQuery($slug, $userId)),
+                $this->queries->ask(new ListGameCommentsQuery($slug)),
+            ),
         ]);
     }
 }

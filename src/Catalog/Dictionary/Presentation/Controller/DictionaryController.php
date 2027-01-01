@@ -30,7 +30,7 @@ final class DictionaryController extends AbstractController
     public function add(Request $request): Response
     {
         try {
-            $this->commands->dispatch(new CreateDictionaryEntryCommand(DictionaryEntry::KEY_TYPE, trim($request->getPayload()->getString('value'))));
+            $this->commands->dispatch(new CreateDictionaryEntryCommand(DictionaryEntry::KEY_TYPE, trim($request->getPayload()->getString('value')), trim($request->getPayload()->getString('label')) ?: null));
             $this->addFlash('success', 'Dodano wartość do słownika.');
         } catch (ValidationFailedException $e) {
             foreach ($e->getViolations() as $violation) {

@@ -8,17 +8,17 @@ Zdolność określa podział kodu na moduły Catalog, Auth i Shared, ich warstwy
 
 ### Requirement: Podział kodu na warstwy i kierunek zależności
 
-Kod SHALL być podzielony na moduły `src/Catalog/Game`, `src/Catalog/Dictionary`, `src/Auth`, `src/Newsletter` i `src/Shared` (szyny CQRS), a każdy moduł na potrzebne mu warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. Domain MUST NOT zależeć od innych warstw ani HTTP, Application od Infrastructure, Presentation ani HTTP, Auth od Catalog, Dictionary od Game, Newsletter od Auth i Catalog, a Shared od Auth, Catalog i Newsletter.
+Kod SHALL dzielić się na moduły `src/Auth`, `src/Blog`, `src/Catalog/{Game,Dictionary}`, `src/Legal`, `src/Newsletter`, `src/Settings` i `src/Shared` oraz warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. Domain MUST NOT zależeć od innych warstw ani HTTP, Application od Infrastructure, Presentation ani HTTP. `Game` może zależeć od `Auth` i `Dictionary`; pozostałe moduły biznesowe nie zależą od siebie, a `Shared` nie zależy od modułów biznesowych.
 
 #### Scenario: Test statyczny zależności warstw i modułów
 
 - **WHEN** uruchomiony zostanie test `tests/Architecture/LayerDependenciesTest.php` skanujący klauzule `use`
-- **THEN** warstwy `Domain` i `Application` każdego modułu nie odwołują się do warstw zewnętrznych ani do `HttpFoundation` i `HttpKernel`, `Auth` nie odwołuje się do `App\Catalog`, `Newsletter` do `App\Auth` i `App\Catalog`, a `Shared` do `App\Auth`, `App\Catalog` i `App\Newsletter`.
+- **THEN** warstwy `Domain` i `Application` każdego modułu nie odwołują się do warstw zewnętrznych ani do `HttpFoundation` i `HttpKernel`, a moduły biznesowe nie odwołują się do zabronionych modułów.
 
 #### Scenario: Kod źródłowy leży w modułach
 
 - **WHEN** sprawdzona zostanie zawartość katalogu `src/`
-- **THEN** jedynymi katalogami są `Auth`, `Catalog`, `Newsletter` i `Shared`, moduł `Catalog` zawiera tylko `Game` i `Dictionary`, a encje mają przestrzenie nazw `App\Catalog\Game\Domain\Entity`, `App\Catalog\Dictionary\Domain\Entity` i `App\Auth\Domain\Entity`.
+- **THEN** jedynymi katalogami są `Auth`, `Blog`, `Catalog`, `Legal`, `Newsletter`, `Settings` i `Shared`, moduł `Catalog` zawiera tylko `Game` i `Dictionary`, a encje mają przestrzenie nazw odpowiednie dla swoich modułów.
 
 ### Requirement: Szyna command.bus z walidacją i transakcją
 
@@ -71,3 +71,12 @@ System SHALL udostępniać w `src/Catalog/Game/Presentation/Command` i `src/Cata
 
 - **WHEN** wykonane zostaną `app:games:list` oraz `app:dictionary:list` z opcją klucza `type`
 - **THEN** obie komendy kończą się kodem `0` i wypisują tabele zawierające m.in. tytuły gier lub wartości `action` i `roguelike`.
+
+### Requirement: Walidatory obok handlerów
+
+Szyna `command.bus` SHALL uruchamiać walidatory komunikatu po middleware `validation`, a przed handlerem. Odrzucony komunikat MUST kończyć się `ValidationFailedException`, a handler nie jest wywoływany.
+
+#### Scenario: Powtórzona wartość słownika
+
+- **WHEN** komenda doda istniejącą wartość słownika
+- **THEN** walidator odrzuca komendę i nic nie jest zapisywane.

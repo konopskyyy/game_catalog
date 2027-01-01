@@ -32,6 +32,9 @@ class DictionaryEntry
         #[Assert\Length(max: 60)]
         #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'Wartość może zawierać tylko małe litery, cyfry i myślniki.')]
         private string $value,
+        #[ORM\Column(length: 60, nullable: true)]
+        #[Assert\Length(max: 60)]
+        private ?string $label = null,
     ) {
         $this->id = Uuid::v7();
     }
@@ -49,5 +52,10 @@ class DictionaryEntry
     public function getValue(): string
     {
         return $this->value;
+    }
+
+    public function getLabel(): string
+    {
+        return $this->label ?? mb_ucfirst($this->value);
     }
 }

@@ -22,3 +22,17 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+    AsyncAws\S3\S3Client:
+        arguments:
+            $configuration:
+                endpoint: '%env(S3_ENDPOINT)%'
+                accessKeyId: '%env(S3_ACCESS_KEY)%'
+                accessKeySecret: '%env(S3_SECRET_KEY)%'
+                region: us-east-1
+                pathStyleEndpoint: 'true'
+
+when@test:
+    services:
+        App\Tests\Support\InMemoryMediaStorage: ~
+        App\Catalog\Game\Application\Port\MediaStorageInterface: '@App\Tests\Support\InMemoryMediaStorage'

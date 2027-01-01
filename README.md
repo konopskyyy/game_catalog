@@ -10,6 +10,7 @@ Szkielet aplikacji webowej w **Symfony 8.2**, **PHP 8.4** i **Symfony UX** (Reac
 - **Stylówka Poziom Jeden**: czysty CSS i lokalne fonty w `assets/`
 - **Symfony Messenger**: szyny CQRS `command.bus` i `query.bus`
 - **Newsletter**: zapis z potwierdzeniem mailowym i wypis (Symfony Mailer, lokalnie Mailpit pod http://localhost:8026)
+- **Konta i dokumenty**: rejestracja z aktywacją mailową, dokumenty prawne w bazie otwierane w popupie, baner zgód cookies z ikonką ustawień, screeny i wideo gier (SeaweedFS, API S3), oceny, komentarze i zgłoszenia gier, blog z plików Markdown, ustawienia analityki i link Patronite
 - **PostgreSQL 16** w kontenerze Docker (lokalnie dostępny na `127.0.0.1:5433`)
 - **PHPUnit** i **Docker Compose + Makefile**
 
@@ -21,7 +22,7 @@ Wymagania na komputerze hosta: Docker z wtyczką Compose v2, `make`, `python3` o
 ./install.sh
 ```
 
-Instalator buduje obraz PHP 8.4-FPM, instaluje Symfony 8.2 przez Composera, instaluje zależności z `composer.lock`, wykonuje migracje, ładuje fixtures (3 konta, 7 typów, 12 gier), uruchamia testy i sprawdza odpowiedź HTTP przez Nginx.
+Instalator buduje obraz PHP 8.4-FPM, instaluje Symfony 8.2 przez Composera, instaluje zależności z `composer.lock`, wykonuje migracje, ładuje fixtures (3 konta, 7 typów, 12 gier, 3 dokumenty prawne), uruchamia testy i sprawdza odpowiedź HTTP przez Nginx.
 Automatycznie dobiera wolne porty: HTTP zaczynając od `8080` oraz PostgreSQL zaczynając od `5433`. Wybrane porty zapisuje w pliku `.env` (`HTTP_PORT`, `DB_PORT`).
 
 Po instalacji katalog jest dostępny pod adresem: **http://localhost:8080/gry**
@@ -83,9 +84,13 @@ Konta służą tylko do pracy lokalnej i testów.
 | Trasa | Opis |
 | --- | --- |
 | `/gry`, `/gry/{slug}` | Katalog i szczegóły gry |
-| `/login` | Logowanie (wylogowanie: formularz w nagłówku) |
+| `/login`, `/rejestracja` | Logowanie i rejestracja konta (wylogowanie: formularz w nagłówku) |
+| `/rejestracja/aktywacja/{token}` | Potwierdzenie aktywacji konta z odnośnika w mailu |
+| `/dokumenty/{slug}` | Bezpośrednia strona dokumentu prawnego; z interfejsu dokumenty otwierają się też w popupie |
+| `/blog`, `/blog/{slug}` | Lista wpisów i pojedynczy artykuł z `content/blog/*.md` |
 | `/panel` | Gry zalogowanego twórcy: dodawanie, edycja, usuwanie |
-| `/admin` | Wszystkie gry i słownik typów (`ROLE_ADMIN`) |
+| `/admin` | Wszystkie gry, słownik typów i ustawienia analityki (`ROLE_ADMIN`) |
+| `/admin/ustawienia` | Zapis ustawień analityki, integracji i linku Patronite (`ROLE_ADMIN`) |
 | `/panel/api/gry` | JSON dla komponentów React |
 | `/newsletter`, `/newsletter/wypisz` | JSON: zapis i prośba o wypis (limit 5 prób na 15 minut) |
 | `/newsletter/potwierdz/{token}`, `/newsletter/wypisz/{token}` | Strony z odnośników w mailach |
@@ -98,11 +103,14 @@ Komendy konsoli (`make console c="..."`): `app:games:list`, `app:games:create`, 
 | --- | --- |
 | `src/Catalog/Game` | Gry: encja, komendy, zapytania, repozytorium, okładki, kontrolery, komendy CLI |
 | `src/Catalog/Dictionary` | Słownik typów: encja, komendy, walidator, etykiety, kontroler, komenda CLI |
-| `src/Auth` | Użytkownicy i logowanie: encja `User`, repozytorium, `/login`, konta z fixtures |
+| `src/Auth` | Użytkownicy, rejestracja, aktywacja i logowanie: encja `User`, repozytorium, `/login`, `/rejestracja` |
+| `src/Legal` | Dokumenty prawne w bazie, strony `/dokumenty/{slug}` i dane do popupów |
+| `src/Blog` | Artykuły z plików `content/blog/*.md` i strony `/blog` |
+| `src/Settings` | Ustawienia analityki i integracji, bezpieczne skrypty po zgodzie cookies i link Patronite |
 | `src/Newsletter` | Zapisy na newsletter: encja `Subscriber`, komendy, maile |
-| `src/Shared` | Szyny `command.bus` i `query.bus` |
+| `src/Shared` | Szyny `command.bus` i `query.bus` oraz wspólne porty |
 
-W `Game`, `Dictionary`, `Auth` i `Newsletter` kod dzieli się na warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. W `Application` każda komenda i każde zapytanie ma własny katalog z handlerem. `Game` może zależeć od `Dictionary` i `Auth`, ale nie odwrotnie.
+W każdym module kod dzieli się na potrzebne mu warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. W `Application` każda komenda i każde zapytanie ma własny katalog z handlerem. `Game` może zależeć od `Dictionary` i `Auth`, a pozostałe moduły biznesowe korzystają z portów w `Shared` zamiast zależeć od siebie nawzajem.
 
 Zależności są skierowane do wewnątrz. Pilnuje tego `tests/Architecture/LayerDependenciesTest.php`.
 
@@ -117,6 +125,7 @@ Gra ma listę typów (`Game.types`) z wartościami ze słownika i jednego właś
 1. Każda strona to szablon `templates/app.html.twig`, który montuje jeden komponent React z `assets/react/controllers/` i przekazuje mu dane oraz gotowe adresy.
 2. Filtry katalogu to formularz GET, a chipy i paginacja to zwykłe odnośniki, więc adres w przeglądarce opisuje widok.
 3. Nie ma renderowania po stronie serwera: bez JavaScriptu strona pokazuje tylko komunikat z `<noscript>`.
+4. Dokumenty prawne otwierają się w popupie z poziomu stopki, rejestracji i banera cookies. Baner zgód zapisuje wybór w `localStorage`, a skrypty GA4, GTM, Hotjar, Clarity i Meta Pixel ładują się dopiero po zgodzie na odpowiednią kategorię. Ustawienia cookies można ponownie otworzyć z stopki.
 
 ## OpenSpec — specyfikacja całości systemu (po polsku)
 
@@ -125,13 +134,16 @@ W katalogu `openspec/` znajduje się pełna specyfikacja zachowania tego szkiele
 | Plik specyfikacji | Zakres |
 | --- | --- |
 | `openspec/specs/newsletter/spec.md` | Zapis, potwierdzenie, wypis, ochrona przed nadużyciami |
+| `openspec/specs/dokumenty-prawne/spec.md` | Dokumenty prawne z bazy, popup, stopka i odnośnik przy rejestracji |
+| `openspec/specs/blog/spec.md` | Artykuły z plików Markdown i dyskretny odnośnik w stopce |
+| `openspec/specs/ustawienia-analityki-i-integracje/spec.md` | Ustawienia analityki, GTM, Meta Pixel, zgody cookies, integracje i Patronite |
 | `openspec/specs/katalog-gier/spec.md` | Widok `/gry`, przekierowanie `/`, karty gier, nawigacja, odmiana liczby wyników, stan pusty |
 | `openspec/specs/filtrowanie-i-sortowanie/spec.md` | Wyszukiwanie `q`, filtr `type`, whitelist `sort` (4 opcje), paginacja po 9, chipy, czyszczenie |
 | `openspec/specs/szczegoly-gry/spec.md` | Widok `/gry/{slug}`, metadane, tagi, link do sklepu, podobne gry, błąd 404 |
 | `openspec/specs/turbo-stimulus-i-assety/spec.md` | Komponenty React, debounce i fokus wyszukiwarki, Importmap, stylówka Poziom Jeden |
 | `openspec/specs/model-i-dane-gier/spec.md` | Encja `Game`, walidacje, migracje, baza `_test`, 12 gier z fixtures, okładki SVG, testy |
-| `openspec/specs/architektura-cqrs/spec.md` | Warstwy, szyny CQRS, komendy CLI |
-| `openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md` | Konta, logowanie, role i uprawnienia |
+| `openspec/specs/architektura-cqrs/spec.md` | Moduły, warstwy, szyny CQRS, komendy CLI |
+| `openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md` | Konta, rejestracja, aktywacja, logowanie, role i uprawnienia |
 | `openspec/specs/slownik-i-typy-gier/spec.md` | Słownik i typy gier |
 | `openspec/specs/panel-admina-i-formularze-react/spec.md` | Panele, React, API JSON, upload |
 | `openspec/specs/srodowisko-docker-i-instalator/spec.md` | Docker Compose, Makefile, `install.sh`, uprawnienia UID/GID, zakaz deployu i Node.js |

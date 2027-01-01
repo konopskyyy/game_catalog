@@ -10,8 +10,9 @@ use Symfony\Component\Validator\Constraints as Assert;
 abstract class GameInput
 {
     /**
-     * @param list<string> $types
-     * @param list<string> $tags
+     * @param list<string>       $types
+     * @param list<string>       $tags
+     * @param list<\SplFileInfo> $media
      */
     public function __construct(
         #[Assert\NotBlank(message: 'Podaj tytuł.'), Assert\Length(max: 180)]
@@ -44,6 +45,16 @@ abstract class GameInput
             extensionsMessage: 'Okładka musi być plikiem PNG, JPEG, WebP lub SVG.',
         )]
         public readonly ?\SplFileInfo $coverImage = null,
+        #[Assert\All([new Assert\File(
+            maxSize: '15M',
+            mimeTypes: ['image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'video/webm'],
+            maxSizeMessage: 'Screen lub wideo może mieć najwyżej 15 MB.',
+            mimeTypesMessage: 'Dozwolone są pliki PNG, JPEG, WebP, MP4 i WebM.',
+        )])]
+        public readonly array $media = [],
+        /** @var list<string> identifiers of the media to delete */
+        #[Assert\All([new Assert\Uuid()])]
+        public readonly array $removedMedia = [],
     ) {
     }
 }

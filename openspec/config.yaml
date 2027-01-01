@@ -35,17 +35,26 @@ context: |
   - CQRS na Symfony Messenger: szyna command.bus (middleware validation i doctrine_transaction) dla zmian stanu oraz
     query.bus dla odczytów; te same komendy, zapytania i handlery obsługują front, panel twórcy, autorski panel admina
     (/admin) oraz komendy CLI.
-  - Użytkownicy: encja User zawiera wyłącznie id, email, hash hasła i roles (implementuje UserInterface oraz
-    PasswordAuthenticatedUserInterface), bez danych osobowych. Relacja jeden użytkownik — wiele gier (Game.owner).
-    Typy gier przechowywane są jako kolekcja wartości `types` (np. action, strategy), których dozwolone wartości
-    pochodzą ze słownika klucz–wartość (DictionaryEntry: id, key, value) dla klucza `key = 'type'`.
-  - Integracje i RODO: statystyki serwera Discord pobierane po stronie serwera (HttpClient + cache + timeout, bez
-    zmyślonych liczb przy awarii), prawdziwy formularz kontaktowy przez Symfony Mailer (synchronicznie, CSRF,
-    honeypot), pełne treści Regulaminu / Prywatności / Cookies bez tekstów zastępczych, baner cookies z localStorage
-    (`cookieConsent`: `all` lub `rejected`) i Google Analytics ładowanym tylko po zgodzie `all` i przy poprawnym ID
-    GA z konfiguracji (nigdy G-XXXXXXXXXX).
+  - Użytkownicy: encja User zawiera id, email, hash hasła, roles, activationToken i activatedAt (implementuje
+    UserInterface oraz PasswordAuthenticatedUserInterface), bez danych osobowych. Rejestracja zbiera wyłącznie
+    e-mail i hasło, a konto wymaga aktywacji odnośnikiem z wiadomości. Relacja jeden użytkownik — wiele gier
+    (Game.owner). Typy gier przechowywane są jako kolekcja wartości `types` (np. action, strategy), których
+    dozwolone wartości pochodzą ze słownika klucz–wartość (DictionaryEntry: id, key, value) dla klucza `key = 'type'`.
+  - Dokumenty prawne i blog: Regulamin, Polityka prywatności i Polityka cookies są w tabeli `legal_documents`
+    i mają na razie treść lorem ipsum do uzupełnienia. Wpisy bloga leżą w `content/blog/*.md`. Stopka pokazuje
+    dokumenty z bazy, link Patronite z ustawień i dyskretny odnośnik do bloga. Kliknięcie dokumentu w stopce,
+    przy rejestracji lub w banerze cookies otwiera popup z tytułem i akapitami; trasa `/dokumenty/{slug}`
+    zostaje jako bezpośredni odnośnik.
+  - Integracje i analityka: statystyki serwera Discord pobierane po stronie serwera (HttpClient + cache + timeout,
+    bez zmyślonych liczb przy awarii), formularz kontaktowy przez Symfony Mailer (synchronicznie, CSRF, honeypot).
+    Administrator ustawia w `/admin` identyfikatory GA4, GTM, Meta Pixel, Hotjar, Clarity, weryfikację Google
+    i adres Patronite. Serwis pokazuje baner zgód cookies z przełącznikami kategorii (niezbędne, analityczne,
+    marketingowe), zapisuje wybór w `localStorage` i pozwala go zmienić z stopki. Skrypty analityczne i marketingowe
+    ładuje React dopiero po zgodzie użytkownika; Twig wstawia wyłącznie bezpieczny znacznik weryfikacji Google.
+  - Screeny i wideo gier: magazyn zgodny z S3 (usługa `s3` w compose.yaml, SeaweedFS), pliki pod `/media/`.
+    Nazwy typów gier są w słowniku (`DictionaryEntry.label`). Reguły wymagające bazy są w walidatorach obok handlerów.
   - Baza danych: PostgreSQL 16 (baza dev `game_catalog`, baza testowa `game_catalog_test` przez dbname_suffix `_test`).
-  - Uruchamianie lokalne: wyłącznie Docker Compose (`compose.yaml` z usługami `php`, `nginx`, `database`, `mailpit`),
+  - Uruchamianie lokalne: wyłącznie Docker Compose (`compose.yaml` z usługami `php`, `nginx`, `database`, `mailpit`, `s3`),
     dodatkowo wygodne komendy w `Makefile` (`make up`, `make test`, `make fixtures` itd.).
     Wszystkie komendy PHP, Composer i bin/console uruchamiaj w kontenerze `php` (na hoście może być inna wersja PHP).
   - Instalacja od zera: samodzielny skrypt `install.sh` tworzy cały aktualny projekt z pustego katalogu.

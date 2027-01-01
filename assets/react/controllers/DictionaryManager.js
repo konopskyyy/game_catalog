@@ -17,6 +17,8 @@ export default function DictionaryManager({ entries, dictionaryAddUrl, dictionar
             h('input', { type: 'hidden', name: '_csrf_token', value: dictionaryCsrfToken }),
             h('label', { htmlFor: 'dictionary-value' }, 'Nowy typ (wartość)'),
             h('input', { id: 'dictionary-value', type: 'text', name: 'value', required: true }),
+            h('label', { htmlFor: 'dictionary-label' }, 'Nazwa po polsku (opcjonalnie)'),
+            h('input', { id: 'dictionary-label', type: 'text', name: 'label', maxLength: 60 }),
             h('button', { type: 'submit', className: 'btn-arcade btn-green btn-small' }, 'Dodaj typ'),
         ),
     );

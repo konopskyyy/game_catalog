@@ -94,6 +94,16 @@ class GameRepository extends ServiceEntityRepository implements GameRepositoryIn
         return array_count_values(array_merge([], ...array_column($rows, 'types')));
     }
 
+    #[\Override]
+    public function findTags(): array
+    {
+        $rows = $this->createQueryBuilder('g')->select('g.tags')->getQuery()->getArrayResult();
+        $tags = array_values(array_unique(array_merge([], ...array_column($rows, 'tags'))));
+        usort($tags, strnatcasecmp(...));
+
+        return $tags;
+    }
+
     /**
      * Podobne gry (co najmniej jeden wspólny typ) na stronę szczegółów.
      *

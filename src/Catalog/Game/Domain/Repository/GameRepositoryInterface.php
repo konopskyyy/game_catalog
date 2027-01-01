@@ -20,6 +20,11 @@ interface GameRepositoryInterface
     public function countByType(): array;
 
     /**
+     * @return list<string> every tag used by a game, without duplicates, in alphabetical order
+     */
+    public function findTags(): array;
+
+    /**
      * @return list<Game>
      */
     public function findRelated(Game $game, int $limit = 3): array;

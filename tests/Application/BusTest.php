@@ -93,6 +93,23 @@ final class BusTest extends KernelTestCase
         $this->commands->dispatch(new DeleteDictionaryEntryCommand($ids['roguelike']));
     }
 
+    public function testTheTypeNameComesFromTheDictionary(): void
+    {
+        $this->commands->dispatch(new CreateDictionaryEntryCommand('type', 'survival', 'Przetrwanie'));
+        $this->commands->dispatch(new CreateDictionaryEntryCommand('type', 'puzzle'));
+
+        $labels = array_column($this->queries->ask(new SearchCatalogQuery())['types'], 'label', 'value');
+        self::assertSame('Przetrwanie', $labels['survival']);
+        self::assertSame('Puzzle', $labels['puzzle']);
+    }
+
+    public function testDuplicateDictionaryValueIsRejectedByTheValidator(): void
+    {
+        $this->expectException(ValidationFailedException::class);
+        $this->expectExceptionMessage('Ta wartość już istnieje w słowniku.');
+        $this->commands->dispatch(new CreateDictionaryEntryCommand('type', 'rpg'));
+    }
+
     private function userId(string $name): Uuid
     {
         return $this->queries->ask(new GetUserIdByEmailQuery($name.'@poziomjeden.pl'));

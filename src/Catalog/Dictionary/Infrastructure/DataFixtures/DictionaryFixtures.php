@@ -13,8 +13,9 @@ class DictionaryFixtures extends Fixture
     #[\Override]
     public function load(ObjectManager $manager): void
     {
-        foreach (['action', 'metroidvania', 'platformer', 'roguelike', 'rpg', 'simulation', 'strategy'] as $value) {
-            $manager->persist(new DictionaryEntry(DictionaryEntry::KEY_TYPE, $value));
+        $types = ['action' => 'Akcja', 'metroidvania' => 'Metroidvania', 'platformer' => 'Platformówka', 'roguelike' => 'Roguelike', 'rpg' => 'RPG', 'simulation' => 'Symulacja', 'strategy' => 'Strategia'];
+        foreach ($types as $value => $label) {
+            $manager->persist(new DictionaryEntry(DictionaryEntry::KEY_TYPE, $value, $label));
         }
 
         $manager->flush();

@@ -3,7 +3,13 @@
 framework:
     csrf_protection:
         stateless_token_ids:
+            - activate
             - authenticate
+            - game_comment
+            - game_rating
+            - game_report
             - logout
             - newsletter
+            - register
+            - settings
             - switch_user

@@ -36,7 +36,10 @@ final class LocalCoverStorage implements CoverStorageInterface
         }
 
         $path = \sprintf('%s/%s-%s.%s', self::DIRECTORY, $slug, bin2hex(random_bytes(6)), $extension);
-        if (!copy($file->getPathname(), $this->publicDir.'/'.$path)) {
+        // The source is an uploaded file and the slug of the target name is validated.
+        /** @psalm-suppress TaintedFile */
+        $copied = copy($file->getPathname(), $this->publicDir.'/'.$path);
+        if (!$copied) {
             throw new \RuntimeException('Cannot save the cover.');
         }
 
@@ -52,7 +55,12 @@ final class LocalCoverStorage implements CoverStorageInterface
 
         $file = $this->publicDir.'/'.self::DIRECTORY.'/'.basename($path);
         if (is_file($file)) {
-            unlink($file);
+            // basename() keeps the file inside the covers directory.
+            /** @psalm-suppress TaintedFile */
+            $removed = unlink($file);
+            if (!$removed) {
+                throw new \RuntimeException('Cannot delete the cover.');
+            }
         }
     }
 }

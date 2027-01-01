@@ -7,6 +7,8 @@ namespace App\Catalog\Game\Presentation\Controller;
 use App\Catalog\Dictionary\Application\ListDictionaryEntries\DictionaryEntryDto;
 use App\Catalog\Dictionary\Application\ListDictionaryEntries\ListDictionaryEntriesQuery;
 use App\Catalog\Game\Application\Common\GameDto;
+use App\Catalog\Game\Application\ListGameReports\GameReportDto;
+use App\Catalog\Game\Application\ListGameTags\ListGameTagsQuery;
 use App\Shared\Application\Port\QueryBusInterface;
 use Symfony\Component\Asset\Packages;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -45,6 +47,7 @@ final class PanelProps
         return [
             'game' => $game ? $this->game($game) : null,
             'types' => $this->types(),
+            'knownTags' => $this->queries->ask(new ListGameTagsQuery()),
             'csrfToken' => $this->token(),
             'submitUrl' => $game ? $this->urls->generate('api_game_update', ['id' => $game->id]) : $this->urls->generate('api_game_create'),
         ];
@@ -52,7 +55,7 @@ final class PanelProps
 
     public function game(GameDto $game): array
     {
-        return get_object_vars($game) + [
+        return ['media' => array_map(static fn (array $media): array => $media + ['url' => UiProps::MEDIA_URL.$media['path']], $game->media)] + get_object_vars($game) + [
             'coverUrl' => $this->assets->getUrl($game->coverImage),
             'viewUrl' => $this->urls->generate('game_show', ['slug' => $game->slug]),
             'editUrl' => $this->urls->generate('panel_game_edit', ['id' => $game->id]),
@@ -77,6 +80,31 @@ final class PanelProps
             ], $entries),
             'dictionaryAddUrl' => $this->urls->generate('admin_dictionary_add'),
             'dictionaryCsrfToken' => $this->tokens->getToken('dictionary')->getValue(),
+        ];
+    }
+
+    /**
+     * @param list<GameReportDto> $reports
+     *
+     * @return array<string, mixed>
+     */
+    public function reports(array $reports): array
+    {
+        return [
+            'reports' => array_map(fn (GameReportDto $report): array => [
+                'id' => $report->id,
+                'gameTitle' => $report->gameTitle,
+                'gameUrl' => $this->urls->generate('game_show', ['slug' => $report->gameSlug]),
+                'reason' => $report->reason,
+                'reasonLabel' => $report->reasonLabel,
+                'description' => $report->description,
+                'contactEmail' => $report->contactEmail,
+                'reporterEmail' => $report->reporterEmail,
+                'resolved' => $report->resolved,
+                'createdAtDisplay' => $report->createdAtDisplay,
+                'resolveUrl' => $this->urls->generate('admin_report_resolve', ['id' => $report->id]),
+            ], $reports),
+            'reportsCsrfToken' => $this->tokens->getToken('game_report')->getValue(),
         ];
     }
 
