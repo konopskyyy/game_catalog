@@ -5,4 +5,5 @@ framework:
         stateless_token_ids:
             - authenticate
             - logout
+            - newsletter
             - switch_user

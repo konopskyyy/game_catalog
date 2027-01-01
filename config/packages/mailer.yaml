@@ -1,3 +1,14 @@
 # yaml-language-server: $schema=../schema.json
 mailer:
     dsn: '%env(MAILER_DSN)%'
+    # Send at once: the async transport of Messenger needs a worker, and there is none yet.
+    message_bus: false
+    envelope:
+        sender: 'newsletter@poziomjeden.pl'
+    headers:
+        From: 'Poziom Jeden <newsletter@poziomjeden.pl>'
+
+when@test:
+    mailer:
+        # The containers set MAILER_DSN to Mailpit, which tests must not fill.
+        dsn: 'null://null'

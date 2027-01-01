@@ -1,15 +1,15 @@
 # Poziom Jeden: katalog gier twórców
 
-Szkielet aplikacji webowej w **Symfony 8.2**, **PHP 8.4** i **Symfony UX** (Turbo Frames, Stimulus, React), oparty o **AssetMapper + Importmap**. Nie wymaga Node.js ani bundlera.
+Szkielet aplikacji webowej w **Symfony 8.2**, **PHP 8.4** i **Symfony UX** (React), oparty o **AssetMapper + Importmap**. Nie wymaga Node.js ani bundlera.
 
 ## Stack
 
-- **Symfony 8.2** z Twigiem, Doctrine ORM, migracjami i walidatorem
-- **Symfony UX Turbo** (`symfony/ux-turbo`): nawigacja Turbo Drive oraz katalog w `<turbo-frame id="games">`
-- **Stimulus** (`symfony/stimulus-bundle`): kontroler `filter_form_controller.js` (debounce wyszukiwania, automatyczne wysyłanie formularza przy zmianie filtrów, przywracanie fokusu)
+- **Symfony 8.2** z Twigiem (tylko szablony osadzające React), Doctrine ORM, migracjami i walidatorem
 - **AssetMapper + Importmap**: CSS, JavaScript i okładki SVG serwowane lokalnie bez CDN
-- **React 19** (`symfony/ux-react`): formularze paneli jako moduły ES z `React.createElement`, bez JSX
+- **React 19** (`symfony/ux-react`): cały interfejs jako moduły ES z `React.createElement`, bez JSX; `symfony/stimulus-bundle` montuje komponenty
+- **Stylówka Poziom Jeden**: czysty CSS i lokalne fonty w `assets/`
 - **Symfony Messenger**: szyny CQRS `command.bus` i `query.bus`
+- **Newsletter**: zapis z potwierdzeniem mailowym i wypis (Symfony Mailer, lokalnie Mailpit pod http://localhost:8026)
 - **PostgreSQL 16** w kontenerze Docker (lokalnie dostępny na `127.0.0.1:5433`)
 - **PHPUnit** i **Docker Compose + Makefile**
 
@@ -87,6 +87,8 @@ Konta służą tylko do pracy lokalnej i testów.
 | `/panel` | Gry zalogowanego twórcy: dodawanie, edycja, usuwanie |
 | `/admin` | Wszystkie gry i słownik typów (`ROLE_ADMIN`) |
 | `/panel/api/gry` | JSON dla komponentów React |
+| `/newsletter`, `/newsletter/wypisz` | JSON: zapis i prośba o wypis (limit 5 prób na 15 minut) |
+| `/newsletter/potwierdz/{token}`, `/newsletter/wypisz/{token}` | Strony z odnośników w mailach |
 
 Komendy konsoli (`make console c="..."`): `app:games:list`, `app:games:create`, `app:games:update`, `app:games:delete`, `app:dictionary:list`.
 
@@ -97,9 +99,10 @@ Komendy konsoli (`make console c="..."`): `app:games:list`, `app:games:create`, 
 | `src/Catalog/Game` | Gry: encja, komendy, zapytania, repozytorium, okładki, kontrolery, komendy CLI |
 | `src/Catalog/Dictionary` | Słownik typów: encja, komendy, walidator, etykiety, kontroler, komenda CLI |
 | `src/Auth` | Użytkownicy i logowanie: encja `User`, repozytorium, `/login`, konta z fixtures |
+| `src/Newsletter` | Zapisy na newsletter: encja `Subscriber`, komendy, maile |
 | `src/Shared` | Szyny `command.bus` i `query.bus` |
 
-W `Game`, `Dictionary` i `Auth` kod dzieli się na warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. W `Application` każda komenda i każde zapytanie ma własny katalog z handlerem. `Game` może zależeć od `Dictionary` i `Auth`, ale nie odwrotnie.
+W `Game`, `Dictionary`, `Auth` i `Newsletter` kod dzieli się na warstwy `Domain`, `Application`, `Infrastructure` i `Presentation`. W `Application` każda komenda i każde zapytanie ma własny katalog z handlerem. `Game` może zależeć od `Dictionary` i `Auth`, ale nie odwrotnie.
 
 Zależności są skierowane do wewnątrz. Pilnuje tego `tests/Architecture/LayerDependenciesTest.php`.
 
@@ -109,12 +112,11 @@ Gra ma listę typów (`Game.types`) z wartościami ze słownika i jednego właś
 
 `install.sh` zawiera kopię plików projektu. Po zmianie w repozytorium wygeneruj go ponownie: `bin/build-installer.sh`.
 
-## Jak działa filtrowanie z Turbo Frames
+## Jak działa interfejs
 
-1. Formularz filtrów, chipy typów, lista wyników i stronicowanie znajdują się wewnątrz jednego `<turbo-frame id="games">`, więc każda zmiana aktualizuje także stan kontrolek formularza.
-2. Atrybut `data-turbo-action="advance"` aktualizuje adres w pasku przeglądarki (`?q=...&type=...`), dzięki czemu przyciski Wstecz/Dalej działają zgodnie z oczekiwaniami.
-3. Linki do szczegółów gry mają `data-turbo-frame="_top"`, więc otwierają pełną stronę szczegółów poza ramką `games`.
-4. Bez JavaScriptu aplikacja nadal działa: formularz GET i klasyczne linki zwracają filtrowane strony HTML.
+1. Każda strona to szablon `templates/app.html.twig`, który montuje jeden komponent React z `assets/react/controllers/` i przekazuje mu dane oraz gotowe adresy.
+2. Filtry katalogu to formularz GET, a chipy i paginacja to zwykłe odnośniki, więc adres w przeglądarce opisuje widok.
+3. Nie ma renderowania po stronie serwera: bez JavaScriptu strona pokazuje tylko komunikat z `<noscript>`.
 
 ## OpenSpec — specyfikacja całości systemu (po polsku)
 
@@ -122,10 +124,11 @@ W katalogu `openspec/` znajduje się pełna specyfikacja zachowania tego szkiele
 
 | Plik specyfikacji | Zakres |
 | --- | --- |
+| `openspec/specs/newsletter/spec.md` | Zapis, potwierdzenie, wypis, ochrona przed nadużyciami |
 | `openspec/specs/katalog-gier/spec.md` | Widok `/gry`, przekierowanie `/`, karty gier, nawigacja, odmiana liczby wyników, stan pusty |
 | `openspec/specs/filtrowanie-i-sortowanie/spec.md` | Wyszukiwanie `q`, filtr `type`, whitelist `sort` (4 opcje), paginacja po 9, chipy, czyszczenie |
 | `openspec/specs/szczegoly-gry/spec.md` | Widok `/gry/{slug}`, metadane, tagi, link do sklepu, podobne gry, błąd 404 |
-| `openspec/specs/turbo-stimulus-i-assety/spec.md` | Turbo Frame `games`, Stimulus `filter-form` (debounce 350 ms, fokus), Importmap, ciemny CSS |
+| `openspec/specs/turbo-stimulus-i-assety/spec.md` | Komponenty React, debounce i fokus wyszukiwarki, Importmap, stylówka Poziom Jeden |
 | `openspec/specs/model-i-dane-gier/spec.md` | Encja `Game`, walidacje, migracje, baza `_test`, 12 gier z fixtures, okładki SVG, testy |
 | `openspec/specs/architektura-cqrs/spec.md` | Warstwy, szyny CQRS, komendy CLI |
 | `openspec/specs/uwierzytelnianie-i-uzytkownicy/spec.md` | Konta, logowanie, role i uprawnienia |

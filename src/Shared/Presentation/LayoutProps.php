@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\Presentation;
+
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+
+/**
+ * Builds the header and footer props common to every React page.
+ */
+final class LayoutProps
+{
+    public function __construct(
+        private readonly UrlGeneratorInterface $urls,
+        private readonly Security $security,
+        private readonly CsrfTokenManagerInterface $tokens,
+    ) {
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function build(string $title): array
+    {
+        $user = $this->security->getUser();
+        $isAdmin = $this->security->isGranted('ROLE_ADMIN');
+
+        return [
+            'title' => $title,
+            'homeUrl' => $this->urls->generate('app_home'),
+            'catalogUrl' => $this->urls->generate('game_index'),
+            'newestUrl' => $this->urls->generate('game_index', ['sort' => 'newest']),
+            'loginUrl' => $user ? null : $this->urls->generate('app_login'),
+            'panelUrl' => $user ? $this->urls->generate('panel_index') : null,
+            'adminUrl' => $isAdmin ? $this->urls->generate('admin_index') : null,
+            'logoutUrl' => $user ? $this->urls->generate('app_logout') : null,
+            'logoutToken' => $user ? $this->tokens->getToken('logout')->getValue() : null,
+            'username' => $user?->getUserIdentifier(),
+            'isAdmin' => $isAdmin,
+            'newsletter' => [
+                'subscribeUrl' => $this->urls->generate('newsletter_subscribe'),
+                'unsubscribeUrl' => $this->urls->generate('newsletter_unsubscribe_request'),
+                'csrfToken' => $this->tokens->getToken('newsletter')->getValue(),
+            ],
+        ];
+    }
+}

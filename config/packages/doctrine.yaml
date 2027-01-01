@@ -29,6 +29,12 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Catalog/Game/Domain/Entity'
                 prefix: 'App\Catalog\Game\Domain\Entity'
                 alias: Game
+            Newsletter:
+                is_bundle: false
+                type: attribute
+                dir: '%kernel.project_dir%/src/Newsletter/Domain/Entity'
+                prefix: 'App\Newsletter\Domain\Entity'
+                alias: Newsletter
 
 when@test:
     doctrine:

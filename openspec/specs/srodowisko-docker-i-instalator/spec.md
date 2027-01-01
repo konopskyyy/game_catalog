@@ -6,20 +6,6 @@ Zdolność opisuje lokalne środowisko uruchomieniowe oparte wyłącznie na Dock
 
 ## Requirements
 
-### Requirement: Stack Docker Compose z usługami php, nginx i database
-
-Plik `compose.yaml` (projekt `game_catalog`) SHALL definiować trzy usługi: `php` (obraz budowany z `php:8.4-fpm` z rozszerzeniami `pdo_pgsql`, `mbstring`, `intl`, `zip`, `gd`, `exif`, `pcntl`, `opcache` oraz Composerem 2 i montowanym katalogiem `.:/app`), `nginx` (`nginx:1.27-alpine` z FastCGI do `php:9000` i `root /app/public`) oraz `database` (`postgres:16-alpine` z healthcheckiem `pg_isready` i trwałym wolumenem nazwanym `database_data`).
-
-#### Scenario: Uruchomienie i stan zdrowia kontenerów
-
-- **WHEN** wykonane zostanie `docker compose up -d --wait`
-- **THEN** kontenery `php`, `nginx` i `database` uruchamiają się, a usługa `database` osiąga stan `healthy`
-
-#### Scenario: Routing żądań i serwowanie dynamicznych assetów przez Nginx
-
-- **WHEN** Nginx otrzyma żądanie strony HTML lub logicznego URL assetu AssetMappera, którego plik nie istnieje fizycznie w `public/`
-- **THEN** reguły `try_files` przekazują żądanie do `/index.php`, dzięki czemu zarówno strony, jak i CSS/JS w trybie `dev` zwracają kod `200`
-
 ### Requirement: Porty publikowane i połączenie z bazą danych
 
 Usługa `nginx` SHALL publikować port `${HTTP_PORT:-8080}` (na wszystkich interfejsach port 80 kontenera), a `database` publikuje port wyłącznie na loopbacku `127.0.0.1:${DB_PORT:-5433}:5432`; wewnątrz sieci Compose serwis `php` łączy się z bazą pod hostem `database` na porcie `5432` (baza `game_catalog`, użytkownik `app`, `serverVersion=16`).
@@ -142,3 +128,17 @@ Projekt SHALL zawierać katalog `openspec/` z plikiem `config.yaml` (`schema: sp
 
 - **WHEN** asystent OpenCode otwiera katalog projektu
 - **THEN** w `.agents/skills/` dostępne są skille przepływów OpenSpec (`openspec-propose`, `openspec-apply-change`, `openspec-update-change`, `openspec-sync-specs`, `openspec-archive-change`, `openspec-explore` oraz `openspec`), a sekcja OpenSpec opisuje pracę z nimi po polsku w `AGENTS.md` i `README.md`
+
+### Requirement: Stack Docker Compose z usługami php, nginx, database i mailpit
+
+Plik `compose.yaml` (projekt `game_catalog`) SHALL definiować cztery usługi: `php` (obraz z `php:8.4-fpm` i Composerem 2, katalog `.:/app`), `nginx` (`nginx:1.27-alpine`, FastCGI do `php:9000`, `root /app/public`), `mailpit` (lokalna skrzynka, podgląd na `127.0.0.1:${MAILPIT_PORT:-8026}`) i `database` (`postgres:16-alpine` z healthcheckiem `pg_isready` i wolumenem `database_data`).
+
+#### Scenario: Uruchomienie i stan zdrowia kontenerów
+
+- **WHEN** wykonane zostanie `docker compose up -d --wait`
+- **THEN** kontenery `php`, `nginx`, `mailpit` i `database` uruchamiają się, a usługa `database` osiąga stan `healthy`
+
+#### Scenario: Routing żądań i serwowanie dynamicznych assetów przez Nginx
+
+- **WHEN** Nginx otrzyma żądanie strony HTML lub logicznego URL assetu AssetMappera, którego plik nie istnieje fizycznie w `public/`
+- **THEN** reguły `try_files` przekazują żądanie do `/index.php`, dzięki czemu zarówno strony, jak i CSS/JS w trybie `dev` zwracają kod `200`

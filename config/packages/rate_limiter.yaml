@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=../schema.json
+rate_limiter:
+    newsletter:
+        policy: sliding_window
+        limit: 5
+        interval: '15 minutes'

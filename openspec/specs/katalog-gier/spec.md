@@ -8,18 +8,18 @@ Zdolność definiuje publiczny, dostępny pod `/gry` katalog gier twórców serw
 
 ### Requirement: Dostępność strony katalogu pod adresem /gry
 
-System SHALL udostępniać stronę katalogu pod ścieżką `/gry` dla żądań HTTP GET i odpowiadać kodem `200 OK` dokumentem HTML z atrybutem `lang="pl"` oraz ramką `<turbo-frame id="games">` zawierającą listę kart gier.
+System SHALL udostępniać stronę katalogu pod ścieżką `/gry` dla żądań HTTP GET i odpowiadać kodem `200 OK` dokumentem HTML z atrybutem `lang="pl"`, osadzającym komponent React `Catalog` z propsami zawierającymi karty pasujących gier.
 
 #### Scenario: Wejście bezpośrednio na katalog
 
 - **WHEN** klient wysyła żądanie `GET /gry`
-- **THEN** serwer odpowiada kodem `200` i stroną HTML z elementem `turbo-frame#games`
-- **AND** wewnątrz ramki znajdują się karty `.game-card` pasujące do bieżących filtrów
+- **THEN** serwer odpowiada kodem `200`, stroną HTML z `div#app` i atrybutem `data-symfony--ux-react--react-component-value="Catalog"`
+- **AND** propsy komponentu zawierają 9 kart gier (pierwsza strona po 9) oraz `total` równe `12`.
 
 #### Scenario: Wejście z filtrem w parametrach zapytania
 
 - **WHEN** klient wysyła żądanie `GET /gry?q=Celeste`
-- **THEN** serwer odpowiada kodem `200` z wynikami ograniczonymi do pasującej gry wewnątrz `turbo-frame#games`
+- **THEN** propsy komponentu `Catalog` zawierają wyłącznie kartę gry „Celeste” i `total` równe `1`.
 
 ### Requirement: Przekierowanie strony głównej do katalogu
 
@@ -29,11 +29,64 @@ System SHALL przekierowywać żądanie `GET /` do ścieżki `/gry` za pomocą od
 
 - **WHEN** klient wysyła żądanie `GET /`
 - **THEN** serwer odpowiada kodem przekierowania `302`
-- **AND** nagłówek `Location` ma wartość `/gry`
+- **AND** nagłówek `Location` ma wartość `/gry`.
 
-### Requirement: Stały nagłówek, nawigacja i stopka serwisu
+### Requirement: Prezentacja karty pojedynczej gry
 
-Każda pełna strona SHALL zawierać nagłówek z logo „Poziom Jeden” linkującym do `/` (zawierającym mieczyk SVG), nawigację z odnośnikami „Katalog gier” (`/gry`) oraz „Premiery” (`/gry?sort=newest`), odnośniki uwierzytelniania i paneli zależne od roli („Zaloguj się” `/login` dla gościa, „Moje gry” `/panel` dla zalogowanych, „Panel admina” `/admin` dla `ROLE_ADMIN`, formularz POST wylogowania) oraz stopkę z marką Poziom Jeden i informacją o stosie technologicznym.
+Komponent `Catalog.js` SHALL renderować każdą kartę `.game-card` z okładką (`coverUrl`, opis alternatywny, `width="400"` `height="560"`), typami jako odznakami `.type-pill` z polskimi etykietami (`typeLabels`), rokiem premiery, tytułem w `h2`, nazwą twórcy i zajawką, a dla gier polecanych odznaką `.badge-featured` „★ Polecane”.
+
+#### Scenario: Karta gry polecanej
+
+- **WHEN** propsy katalogu zawierają grę z `featured = true` (np. Hollow Knight)
+- **THEN** komponent renderuje element `.badge-featured` z tekstem „★ Polecane” oraz okładkę, odznaki typów, rok premiery, tytuł, twórcę i zajawkę.
+
+#### Scenario: Karta gry niepolecanej
+
+- **WHEN** propsy katalogu zawierają grę z `featured = false` (np. Undertale)
+- **THEN** komponent nie renderuje elementu `.badge-featured`, a pozostałe pola karty są wyświetlane.
+
+#### Scenario: Karta gry z wieloma typami pokazuje wszystkie typy
+
+- **WHEN** propsy katalogu zawierają Hollow Knight z `typeLabels` równym `["Metroidvania", "Akcja"]`
+- **THEN** karta renderuje obie odznaki `.type-pill` z tekstami „Metroidvania” i „Akcja”.
+
+### Requirement: Pasek podsumowania liczby wyników po polsku
+
+Komponent `Catalog.js` SHALL wyświetlać w `.results-count` liczbę wszystkich pasujących gier z poprawną odmianą słowa „gra” (`grę` dla 1, `gry` dla 2–4 poza 12–14, `gier` w pozostałych przypadkach) oraz komunikat „Brak gier spełniających kryteria”, gdy `total` wynosi zero.
+
+#### Scenario: Pełny katalog bez filtrów
+
+- **WHEN** klient pobiera `/gry` przy 12 grach w bazie
+- **THEN** propsy zawierają `total = 12`, a komponent wyświetla formę „gier”.
+
+#### Scenario: Dokładnie jedna pasująca gra
+
+- **WHEN** klient pobiera `/gry?q=Celeste`
+- **THEN** propsy zawierają `total = 1`, a komponent wyświetla formę „grę”.
+
+#### Scenario: Brak pasujących wyników
+
+- **WHEN** klient pobiera `/gry?q=nieistniejacytytulxyz`
+- **THEN** propsy zawierają `total = 0`, a komponent wyświetla tekst „Brak gier spełniających kryteria”.
+
+### Requirement: Komunikat i akcja dla pustego wyniku wyszukiwania
+
+Gdy `total` wynosi `0`, komponent `Catalog.js` SHALL wyświetlić blok `.empty-state` z nagłówkiem „Nie znaleźliśmy takiej gry”, podpowiedzią i przyciskiem „Pokaż wszystkie gry” prowadzącym do `/gry` bez parametrów, zamiast pustej siatki kart.
+
+#### Scenario: Wyświetlenie pustego stanu i powrót do pełnej listy
+
+- **WHEN** klient pobiera `/gry?type=nieistniejacy-typ`
+- **THEN** propsy zawierają pustą listę `games`, a komponent renderuje `.empty-state` bez kart `.game-card`
+- **AND** odnośnik „Pokaż wszystkie gry” prowadzi do `/gry`.
+
+#### Scenario: Brak stronicowania przy pustym wyniku
+
+- **WHEN** wyszukiwanie nie zwraca żadnej gry
+- **THEN** komponent nie renderuje elementu `nav.pagination`.
+
+### Requirement: Nagłówek, nawigacja i stopka w komponencie Layout
+
+Komponent `Layout.js` SHALL renderować chmurki, skip-link do `#primary`, nagłówek z logo „Poziom Jeden” linkującym do `/` (zawierającym mieczyk SVG), nawigację „Katalog gier” (`/gry`) i „Premiery” (`/gry?sort=newest`), odnośniki uwierzytelniania zależne od roli oraz stopkę z marką i informacją o stosie technologicznym; propsy nagłówka SHALL być przekazywane przez `UiProps`.
 
 #### Scenario: Nawigacja do najnowszych premier z nagłówka
 
@@ -48,73 +101,18 @@ Każda pełna strona SHALL zawierać nagłówek z logo „Poziom Jeden” linkuj
 #### Scenario: Odnośniki uwierzytelniania i paneli zależne od roli
 
 - **WHEN** stronę otworzy kolejno gość, zalogowany użytkownik z `ROLE_USER` oraz użytkownik z `ROLE_ADMIN`
-- **THEN** gość widzi w nagłówku odnośnik „Zaloguj się” do `/login`, zalogowany `ROLE_USER` widzi „Moje gry” (`/panel`) i formularz wylogowania, a `ROLE_ADMIN` dodatkowo odnośnik „Panel admina” do `/admin`.
+- **THEN** propsy `Layout` dla gościa zawierają `loginUrl` `/login`, dla użytkownika `panelUrl` `/panel` i `logoutUrl` `/logout`, a dla administratora dodatkowo `adminUrl` `/admin` oraz `isAdmin = true`.
 
 #### Scenario: Logo zawiera mieczyk SVG
 
-- **WHEN** klient odczyta nagłówek dowolnej strony
-- **THEN** wewnątrz odnośnika logo znajduje się element `svg` oraz tekst „Poziom Jeden”.
+- **WHEN** odczytane zostanie źródło `assets/react/controllers/Layout.js`
+- **THEN** w ramce logo znajduje się element `svg` z ikoną mieczyka oraz tekst „Poziom Jeden”.
 
-### Requirement: Prezentacja karty pojedynczej gry
+### Requirement: Linki z karty prowadzą do pełnej strony szczegółów
 
-Każda karta `.game-card` SHALL wyświetlać okładkę (`asset(game.coverImage)` z opisem alternatywnym i wymiarami `width="400"` `height="560"`), typy gry jako odznaki `.type-pill` z polskimi etykietami, rok premiery, tytuł w nagłówku `h2`, nazwę twórcy oraz zajawkę (`tagline`), a dla gier polecanych także odznakę `.badge-featured` „★ Polecane”.
-
-#### Scenario: Karta gry polecanej
-
-- **WHEN** katalog wyświetla kartę gry z flagą `featured = true` (np. Hollow Knight)
-- **THEN** karta zawiera element `.badge-featured` z tekstem „★ Polecane”
-- **AND** pokazuje okładkę, odznaki typów `.type-pill`, rok premiery, tytuł, twórcę i zajawkę.
-
-#### Scenario: Karta gry niepolecanej
-
-- **WHEN** katalog wyświetla kartę gry z flagą `featured = false` (np. Undertale)
-- **THEN** karta nie zawiera elementu `.badge-featured`
-- **AND** nadal zawiera okładkę, odznaki typów `.type-pill`, rok premiery, tytuł, twórcę i zajawkę.
-
-#### Scenario: Karta gry z wieloma typami pokazuje wszystkie typy
-
-- **WHEN** katalog wyświetla kartę Hollow Knight z `types` równym `["metroidvania", "action"]`
-- **THEN** karta zawiera co najmniej dwie odznaki `.type-pill` z tekstami „Metroidvania” i „Akcja”.
-
-### Requirement: Linki z karty prowadzą do pełnej strony szczegółów poza ramką
-
-Wszystkie odnośniki na karcie prowadzące do `/gry/{slug}` (okładka, tytuł oraz przycisk „Zobacz szczegóły”) SHALL mieć atrybut `data-turbo-frame="_top"`, aby przejście odbywało się na pełną stronę szczegółów.
+Wszystkie odnośniki na karcie prowadzące do `/gry/{slug}` (okładka, tytuł oraz przycisk „Zobacz szczegóły”) SHALL korzystać z `game.detailUrl` z propsów i być zwykłymi odnośnikami `<a href>` bez atrybutów Turbo.
 
 #### Scenario: Kliknięcie tytułu gry w karcie
 
-- **WHEN** użytkownik z aktywnym Turbo kliknie tytuł gry na karcie
-- **THEN** link ma `data-turbo-frame="_top"`, więc przeglądarka ładuje pełny dokument `/gry/{slug}` poza ramką `games`
-
-### Requirement: Pasek podsumowania liczby wyników po polsku
-
-System SHALL wyświetlać w `.results-count` liczbę wszystkich pasujących gier (nie tylko bieżącej strony) z poprawną odmianą słowa „gra” (`grę` dla 1, `gry` dla 2–4 poza 12–14, `gier` w pozostałych przypadkach) oraz komunikat „Brak gier spełniających kryteria”, gdy liczba wynosi zero.
-
-#### Scenario: Pełny katalog bez filtrów
-
-- **WHEN** klient pobiera `/gry` przy 12 grach w bazie
-- **THEN** wskaźnik liczby wyników pokazuje `12` z formą „gier”
-
-#### Scenario: Dokładnie jedna pasująca gra
-
-- **WHEN** klient pobiera `/gry?q=Celeste`
-- **THEN** wskaźnik liczby wyników pokazuje `1` z formą „grę”
-
-#### Scenario: Brak pasujących wyników
-
-- **WHEN** klient pobiera `/gry?q=nieistniejacytytulxyz`
-- **THEN** pasek wyników zawiera tekst „Brak gier spełniających kryteria”
-
-### Requirement: Komunikat i akcja dla pustego wyniku wyszukiwania
-
-Gdy liczba pasujących gier wynosi `0`, system SHALL wyświetlić blok `.empty-state` z nagłówkiem „Nie znaleźliśmy takiej gry”, podpowiedzią i przyciskiem „Pokaż wszystkie gry” prowadzącym do `/gry` bez parametrów, zamiast pustej siatki kart.
-
-#### Scenario: Wyświetlenie pustego stanu i powrót do pełnej listy
-
-- **WHEN** klient pobiera `/gry?type=nieistniejacy-typ`
-- **THEN** strona zawiera `.empty-state` i nie zawiera żadnej karty `.game-card`
-- **AND** link „Pokaż wszystkie gry” prowadzi do `/gry`, które zwraca pełną pierwszą stronę katalogu.
-
-#### Scenario: Brak stronicowania przy pustym wyniku
-
-- **WHEN** wyszukiwanie nie zwraca żadnej gry
-- **THEN** sekcja `<nav class="pagination">` nie jest renderowana na stronie.
+- **WHEN** użytkownik kliknie tytuł gry na karcie
+- **THEN** przeglądarka ładuje pełny dokument `/gry/{slug}` z komponentem `GameDetails`.

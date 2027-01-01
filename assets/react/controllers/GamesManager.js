@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import * as Turbo from '@hotwired/turbo';
 
 const h = React.createElement;
 
@@ -19,8 +18,8 @@ export default function GamesManager({ games, isAdmin, csrfToken }) {
         try {
             const response = await fetch(game.deleteUrl, { method: 'POST', body: data, headers: { Accept: 'application/json' } });
             if (response.ok) {
-                // reload the current page: /admin must stay on /admin
-                Turbo.visit(window.location.pathname, { action: 'replace' });
+                // Reload the document so React mounts with fresh props, also on /admin.
+                window.location.reload();
                 return;
             }
             const result = await response.json();
@@ -32,19 +31,24 @@ export default function GamesManager({ games, isAdmin, csrfToken }) {
     };
 
     if (games.length === 0) {
-        return h('p', null, 'Nie masz jeszcze żadnej gry.');
+        return h('p', { className: 'empty-state-text' }, 'Nie masz jeszcze żadnej gry.');
     }
 
     return h(React.Fragment, null,
-        error && h('p', { className: 'form-error', role: 'alert' }, error),
+        error && h('p', { className: 'flash flash-error', role: 'alert' }, error),
         h('ul', { className: 'manager-list' }, games.map((game) => h('li', { key: game.id },
             h('img', { src: game.coverUrl, alt: '', width: 48, height: 67 }),
             h('div', { className: 'manager-info' },
                 h('a', { href: game.viewUrl }, h('strong', null, game.title)),
                 h('span', null, [game.typeLabels.join(', '), isAdmin ? game.ownerEmail : null].filter(Boolean).join(' · ')),
             ),
-            h('a', { href: game.editUrl, className: 'btn btn-ghost' }, 'Edytuj'),
-            h('button', { type: 'button', className: 'btn btn-ghost', disabled: deleting === game.id, onClick: () => remove(game) }, 'Usuń'),
+            h('a', { href: game.editUrl, className: 'btn-arcade btn-yellow btn-small' }, 'Edytuj'),
+            h('button', {
+                type: 'button',
+                className: 'btn-arcade btn-red btn-small',
+                disabled: deleting === game.id,
+                onClick: () => remove(game),
+            }, 'Usuń'),
         ))),
     );
 }

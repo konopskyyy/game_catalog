@@ -14,8 +14,10 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class GameController extends AbstractController
 {
-    public function __construct(private readonly QueryBusInterface $queries)
-    {
+    public function __construct(
+        private readonly QueryBusInterface $queries,
+        private readonly UiProps $ui,
+    ) {
     }
 
     #[Route('/', name: 'app_home', methods: ['GET'])]
@@ -34,9 +36,9 @@ final class GameController extends AbstractController
             $request->query->getInt('page', 1),
         );
 
-        return $this->render('game/index.html.twig', $this->queries->ask($query) + [
-            'sorts' => SearchCatalogQuery::SORTS,
-            'filters' => ['q' => $query->q, 'type' => $query->type, 'sort' => $query->sort],
+        return $this->render('app.html.twig', [
+            'component' => 'Catalog',
+            'props' => $this->ui->catalog($query, $this->queries->ask($query)),
         ]);
     }
 
@@ -46,6 +48,9 @@ final class GameController extends AbstractController
         $details = $this->queries->ask(new GetGameDetailsQuery($slug))
             ?? throw $this->createNotFoundException(sprintf('Nie znaleziono gry o adresie "%s".', $slug));
 
-        return $this->render('game/show.html.twig', $details);
+        return $this->render('app.html.twig', [
+            'component' => 'GameDetails',
+            'props' => $this->ui->details($details),
+        ]);
     }
 }
