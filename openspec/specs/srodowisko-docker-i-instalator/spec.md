@@ -98,7 +98,7 @@ Projekt SHALL zawierać `Makefile` z rzeczywistymi tabulatorami w przepisach i d
 
 ### Requirement: Kontrola jakości kodu i GitHub Actions
 
-Projekt SHALL sprawdzać kod narzędziami PHP CS Fixer (`@Symfony`), PHP_CodeSniffer (PSR-12), Psalm (poziom 3 z baseline) i Infection (MSI co najmniej 70%). Workflow `.github/workflows/ci.yml` uruchamia te kontrole, linty i testy PHPUnit dla pull requestów i pushy do `main`.
+Projekt SHALL sprawdzać kod narzędziami PHP CS Fixer (`@Symfony`), PHP_CodeSniffer (PSR-12), Psalm (poziom 3 z baseline) i Infection (MSI co najmniej 70%). Workflow `.github/workflows/ci.yml` uruchamia te kontrole, linty, testy PHPUnit oraz migracje z fixtures na pustej bazie dla pull requestów i pushy do `main`.
 
 #### Scenario: Komplet kontroli lokalnie
 
@@ -131,7 +131,7 @@ Projekt SHALL zawierać katalog `openspec/` z plikiem `config.yaml` (`schema: sp
 
 ### Requirement: Stack Docker Compose z usługami php, nginx, database, mailpit i s3
 
-Plik `compose.yaml` (projekt `game_catalog`) SHALL definiować pięć usług: `s3` (`chrislusf/seaweedfs`, magazyn screenów i wideo), `php` (obraz z `php:8.4-fpm` i Composerem 2, katalog `.:/app`), `nginx` (`nginx:1.27-alpine`, FastCGI do `php:9000`, `root /app/public`), `mailpit` (lokalna skrzynka, podgląd na `127.0.0.1:${MAILPIT_PORT:-8026}`) i `database` (`postgres:16-alpine` z healthcheckiem `pg_isready` i wolumenem `database_data`).
+Plik `compose.yaml` (projekt `game_catalog`) SHALL definiować pięć usług: `s3` (`chrislusf/seaweedfs` z healthcheckiem, magazyn screenów i wideo na `127.0.0.1:${S3_PORT:-8333}`), `php` (obraz z `php:8.4-fpm` i Composerem 2, katalog `.:/app`), `nginx` (`nginx:1.27-alpine`, FastCGI do `php:9000`, `root /app/public`), `mailpit` (lokalna skrzynka, podgląd na `127.0.0.1:${MAILPIT_PORT:-8026}`) i `database` (`postgres:16-alpine` z healthcheckiem `pg_isready` i wolumenem `database_data`).
 
 #### Scenario: Uruchomienie i stan zdrowia kontenerów
 

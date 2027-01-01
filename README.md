@@ -56,6 +56,7 @@ Dodatkowe targety pomocnicze z argumentem `c="..."`:
 
 ```bash
 make console c="debug:router"
+make composer c="recreate-db"   # kasuje bazę dev i stawia ją od nowa z fixtures (UWAGA: usuwa wszystkie dane)
 make composer c="require symfony/ux-autocomplete"
 ```
 
@@ -63,7 +64,7 @@ Jeśli projekt trafi do repozytorium git i zostanie sklonowany bez `vendor/`, pr
 
 ## Kontrola jakości i CI
 
-Workflow `.github/workflows/ci.yml` uruchamia się dla pull requestów i pushy do `main`. Ma trzy joby: styl i analizę statyczną, testy PHPUnit oraz testy mutacyjne.
+Workflow `.github/workflows/ci.yml` uruchamia się dla pull requestów i pushy do `main`. Ma cztery joby: styl i analizę statyczną, migracje z fixtures na pustej bazie, testy PHPUnit oraz testy mutacyjne.
 
 - `psalm-baseline.xml` zawiera błędy Psalma, które istniały przy jego dodaniu. CI blokuje tylko nowe błędy.
 - `infection.json5` ustawia minimalny MSI na 70%. Podnieś próg, gdy testy się poprawią.

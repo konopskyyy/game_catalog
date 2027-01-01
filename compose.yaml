@@ -49,6 +49,15 @@ services:
     volumes:
       - s3_data:/data
       - ./docker/s3/s3.json:/etc/seaweedfs/s3.json:ro
+    # For PHP on the host: .env points S3_ENDPOINT to this port.
+    ports:
+      - "127.0.0.1:${S3_PORT:-8333}:8333"
+    # Without it, `up --wait` returns before S3 accepts connections and the fixtures fail.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   database:
     image: postgres:16-alpine
